@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<title>超天酱工作室</title>
+<style>
+/* =========================================================
+ *  NEEDY STUDIO · shell.html —— 套壳 App 的主界面
+ *  四个页签：直播台 / 加工坊 / 仓库 / 设置
+ *  直播台、加工坊用 iframe 内嵌既有页面；仓库、设置是原生 UI。
+ * ========================================================= */
+:root{
+  --paper:#fff8ff; --paper2:#fef0ff; --lav:#f6e9fb; --panel:#ffffff;
+  --purple:#9a7fd0; --purple-d:#4020c0; --blue:#527ce7; --ink:#4a3a68;
+  --muted:#9a8ab8; --line:#e6d9f5; --pink:#ff5cae; --pink-d:#d63a86;
+  --cyan:#2aa87a; --gold:#ffcb3d; --red:#e05050;
+  --font:"DotGothic16","Zpix","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --px:"Press Start 2P","DotGothic16",monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+[hidden]{display:none!important;}
+html,body{height:100%;}
+body{
+  background:radial-gradient(900px 460px at 50% -14%,#ffe9fb 0%,transparent 70%),var(--lav);
+  color:var(--ink); font-family:var(--font); line-height:1.5;
+  overflow:hidden; display:flex; flex-direction:column;
+  height:100vh; height:100dvh;
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* ---------------- 顶栏 ---------------- */
+.sh-top{
+  flex:none; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:0 14px; padding-top:env(safe-area-inset-top);
+  height:calc(56px + env(safe-area-inset-top));
+  background:linear-gradient(180deg,#ffffff 0%,#fdf1ff 100%);
+  border-bottom:2px solid var(--line);
+  box-shadow:0 3px 0 rgba(154,127,208,.07);
+}
+.sh-brand{display:flex;align-items:center;gap:8px;font-family:var(--px);font-size:13px;color:var(--purple-d);white-space:nowrap;}
+.sh-brand em{font-style:normal;color:var(--pink);}
+.sh-dot{width:9px;height:9px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 3px #ffd9ee;animation:shpulse 1.6s ease-in-out infinite;flex:none;}
+@keyframes shpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.82)}}
+.sh-meta{font-size:11px;color:var(--muted);text-align:right;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* ---------------- 主体 ---------------- */
+.sh-main{flex:1;position:relative;min-height:0;}
+.sh-view{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;display:none;}
+.sh-view.on{display:block;}
+.sh-frame{width:100%;height:100%;border:0;display:block;background:transparent;}
+
+/* ---------------- 底栏 ---------------- */
+.sh-nav{
+  flex:none; display:grid; grid-template-columns:repeat(4,1fr);
+  background:linear-gradient(0deg,#ffffff 0%,#fdf1ff 100%);
+  border-top:2px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.sh-nav button{
+  background:none;border:0;font:inherit;color:var(--muted);cursor:pointer;
+  padding:9px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:3px;
+  position:relative;transition:color .15s,transform .15s;
+}
+.sh-nav button i{font-style:normal;font-size:17px;line-height:1;}
+.sh-nav button span{font-size:11px;}
+.sh-nav button:active{transform:scale(.93);}
+.sh-nav button.on{color:var(--pink-d);}
+.sh-nav button.on::before{
+  content:"";position:absolute;top:0;left:24%;right:24%;height:3px;
+  border-radius:0 0 4px 4px;background:var(--pink);
+}
+.sh-nav .sh-badge{
+  position:absolute;top:6px;right:calc(50% - 20px);min-width:15px;height:15px;padding:0 4px;
+  border-radius:8px;background:var(--pink);color:#fff;font-size:9px;line-height:15px;
+  font-family:var(--px);text-align:center;box-shadow:0 0 0 2px #fff;
+}
+
+/* ---------------- 通用小件 ---------------- */
+.sh-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:7px 11px;border-radius:10px;border:2px solid var(--line);
+  background:#fff;color:var(--ink);font:inherit;font-size:12px;cursor:pointer;
+  transition:transform .12s,box-shadow .12s,border-color .12s;white-space:nowrap;
+}
+.sh-btn:active{transform:translateY(1px) scale(.98);}
+.sh-btn.primary{background:linear-gradient(180deg,#ff7dbe,var(--pink));border-color:var(--pink-d);color:#fff;box-shadow:0 2px 0 var(--pink-d);}
+.sh-btn.ghost{background:#fdf6ff;}
+.sh-btn.mini{padding:5px 9px;font-size:11px;border-radius:8px;}
+.sh-btn.danger{color:var(--red);border-color:#f6ccd0;}
+
+/* ---------------- 仓库 ---------------- */
+.lib-wrap{padding:12px 12px 24px;}
+.lib-bar{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:10px;}
+.lib-usage{font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap;}
+.lib-tip{
+  font-size:11px;color:var(--muted);background:#fff;border:2px dashed var(--line);
+  border-radius:10px;padding:8px 10px;margin-bottom:10px;line-height:1.6;
+}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;}
+.work{
+  background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px;
+  display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden;
+  box-shadow:0 2px 0 rgba(154,127,208,.08);
+}
+.work::after{content:"";position:absolute;left:0;top:0;width:4px;height:100%;background:linear-gradient(180deg,var(--pink),var(--purple));}
+.work h4{font-size:12.5px;font-weight:700;color:var(--purple-d);line-height:1.35;word-break:break-all;padding-left:6px;}
+.work .wmeta{font-size:10.5px;color:var(--muted);padding-left:6px;line-height:1.5;}
+.work .wmeta b{color:var(--pink-d);font-weight:700;}
+.work .tag{display:inline-block;padding:1px 6px;border-radius:6px;background:var(--chip,#fadef4);color:var(--pink-d);font-size:9.5px;margin-right:4px;}
+.work .acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px;padding-left:6px;}
+.lib-empty{text-align:center;color:var(--muted);font-size:12px;padding:34px 20px;line-height:1.9;}
+.lib-empty .big{font-size:34px;display:block;margin-bottom:8px;filter:grayscale(.2);}
+
+/* ---------------- 设置 ---------------- */
+.set-wrap{padding:12px 12px 26px;}
+.set-group{background:#fff;border:2px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px;box-shadow:0 2px 0 rgba(154,127,208,.08);}
+.set-head{
+  padding:9px 12px;font-size:12px;font-weight:700;color:var(--purple-d);
+  background:linear-gradient(180deg,#fdf1ff,#faf3ff);border-bottom:2px solid var(--line);
+  display:flex;align-items:center;gap:6px;
+}
+.set-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px dashed var(--line);}
+.set-row:last-child{border-bottom:0;}
+.set-row .lab{flex:1;min-width:0;}
+.set-row .lab b{display:block;font-size:12.5px;font-weight:600;}
+.set-row .lab span{display:block;font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.5;}
+.set-row input[type="range"]{width:110px;accent-color:var(--pink);flex:none;}
+.set-row select{border:2px solid var(--line);border-radius:8px;padding:5px 7px;font:inherit;font-size:12px;background:#fdf6ff;color:var(--ink);}
+.switch{width:46px;height:26px;border-radius:14px;background:#e6dcf0;position:relative;flex:none;cursor:pointer;transition:background .18s;border:0;}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:left .18s;}
+.switch.on{background:linear-gradient(180deg,#ff7dbe,var(--pink));}
+.switch.on::after{left:23px;}
+.set-foot{font-size:10.5px;color:var(--muted);text-align:center;padding:6px 10px 0;line-height:1.8;}
+
+/* ---------------- 浮层提示 ---------------- */
+.sh-toast{
+  position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(12px);
+  background:rgba(64,32,192,.93);color:#fff;font-size:12px;padding:9px 15px;border-radius:12px;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:99;max-width:86vw;text-align:center;
+  box-shadow:0 6px 18px rgba(64,32,192,.28);
+}
+.sh-toast.on{opacity:1;transform:translateX(-50%) translateY(0);}
+
+@media (max-width:420px){
+  .sh-brand{font-size:11px;}
+  .lib-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));}
+}
+</style>
+</head>
+<body>
+
+<header class="sh-top">
+  <div class="sh-brand"><span class="sh-dot"></span>超天酱 <em>工作室</em></div>
+  <div class="sh-meta" id="shMeta">—</div>
+</header>
+
+<main class="sh-main">
+
+  <!-- ============ 直播台 ============ -->
+  <section class="sh-view on" id="v-live">
+    <iframe class="sh-frame" id="frLive" title="直播台" allow="autoplay; encrypted-media; fullscreen" data-src="index.html?inapp=1"></iframe>
+  </section>
+  <!-- ============ 加工坊 ============ -->
+  <section class="sh-view" id="v-edit">
+    <iframe class="sh-frame" id="frEdit" title="加工坊" allow="autoplay; encrypted-media; fullscreen" data-src="editor.html?inapp=1"></iframe>
+  </section>
+
+  <!-- ============ 仓库 ============ -->
+  <section class="sh-view" id="v-lib">
+    <div class="lib-wrap">
+      <div class="lib-bar">
+        <button class="sh-btn primary" id="btnSaveCur">＋ 存下当前剧本</button>
+        <label class="sh-btn ghost">⬆ 导入 JSON<input type="file" id="fileImport" accept=".json,application/json" hidden /></label>
+        <button class="sh-btn ghost" id="btnExportAll">⬇ 导出全部</button>
+        <span class="lib-usage" id="libUsage"></span>
+      </div>
+
+      <div class="lib-tip">
+        <b>「存下当前剧本」</b>会去<b>直播台</b>抓一份正在播的剧本（含编辑器改动）；
+        想存加工坊里<b>还没应用</b>的稿子，先在加工坊点「▶ 应用到直播」，再回来存。
+      </div>
+
+      <div class="lib-empty" id="libEmpty">
+        <span class="big">📚</span>
+        仓库还空着。<br />
+        去「加工坊」改完剧本 → 回这里点「存下当前剧本」。
+      </div>
+
+      <div class="lib-grid" id="libGrid"></div>
+    </div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section class="sh-view" id="v-set">
+    <div class="set-wrap" id="setWrap"></div>
+  </section>
+
+</main>
+
+<nav class="sh-nav" id="shNav">
+  <button data-v="live" class="on"><i>▶</i><span>直播台</span></button>
+  <button data-v="edit"><i>✎</i><span>加工坊</span></button>
+  <button data-v="lib"><i>▤</i><span>仓库</span><span class="sh-badge" id="libBadge" hidden>0</span></button>
+  <button data-v="set"><i>⚙</i><span>设置</span></button>
+</nav>
+
+<div class="sh-toast" id="shToast"></div>
+
+<!-- 文件 IO 助手：仓库「导出全部 / 导入」用它落盘与读取 -->
+<script src="ns_io.js"></script>
+<script src="library.js"></script>
+<script src="settings.js"></script>
+<script>
+/* =========================================================
+ *  shell —— 页签切换 / 懒加载 iframe / 仓库渲染 / 设置渲染
+ * ========================================================= */
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var VIEWS = ["live", "edit", "lib", "set"];
+  var TITLES = { live: "直播台", edit: "加工坊", lib: "仓库", set: "设置" };
+
+  /* ---------- 提示条 ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $("shToast");
+    el.textContent = msg;
+    el.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove("on"); }, 1900);
+  }
+
+  /* ---------- 页签 ---------- */
+  function current() {
+    for (var i = 0; i < VIEWS.length; i++) {
+      if ($("v-" + VIEWS[i]).classList.contains("on")) return VIEWS[i];
+    }
+    return "live";
+  }
+
+  /* 子页兜底：把「这一帧要干什么」写进 localStorage，子页在 file:// 吞掉
+    查询串时改读它（ts 8 秒内有效，子页读完即清） */
+  function navIntent(page, mode) {
+    try {
+      localStorage.setItem("ns_nav", JSON.stringify({ page: page, mode: mode, inapp: true, ts: Date.now() }));
+    } catch (e) {}
+  }
+
+  function ensureFrame(v) {
+    var fr = v === "live" ? $("frLive") : (v === "edit" ? $("frEdit") : null);
+    if (!fr) return null;
+    var want = fr.getAttribute("data-src");
+    if (!want) return fr;
+    // 已经加载过（src 与 data-src 同源部分一致）就不再动
+    if (fr.dataset.loaded === "1") return fr;
+    navIntent(v, "inapp");
+    fr.src = want;
+    fr.dataset.loaded = "1";
+    return fr;
+  }
+
+  function show(v, opt) {
+    opt = opt || {};
+    if (VIEWS.indexOf(v) < 0) v = "live";
+    for (var i = 0; i < VIEWS.length; i++) {
+      var on = VIEWS[i] === v;
+      $("v-" + VIEWS[i]).classList.toggle("on", on);
+    }
+    var btns = $("shNav").querySelectorAll("button");
+    for (var j = 0; j < btns.length; j++) {
+      btns[j].classList.toggle("on", btns[j].getAttribute("data-v") === v);
+    }
+    ensureFrame(v);
+    if (v === "lib") renderLib();
+    if (v === "set") renderSet();
+    NS_SET.set("lastView", v);
+    updateMeta();
+  }
+
+  /* ---------- 子页（加工坊）→ 壳：应用到直播 ----------
+   * 编辑器点「▶ 应用到直播」只往 localStorage 写是不够的：
+   * 直播台 iframe 只要加载过一次，ensureFrame 就会直接复用、永不重读，
+   * 于是「怎么点都没反应」。这里收到子页 postMessage 后强制重载直播台并切过去。 */
+  function reloadLive() {
+    var fr = $("frLive");
+    if (!fr) return;
+    delete fr.dataset.loaded;                          // 解开 ensureFrame 的“已加载”短路
+    fr.src = "index.html?inapp=1&t=" + Date.now();     // t 破缓存，强制重新加载
+    fr.dataset.loaded = "1";
+  }
+
+  window.addEventListener("message", function (ev) {
+    var d = ev.data || {};
+    if (d.ns === "applyLive") {
+      reloadLive();
+      show("live");
+      toast("已应用到直播台 ✓");
+    } else if (d.ns === "clearLive") {
+      reloadLive();
+      show("live");
+      toast("已还原为文件版剧本");
+    }
+  });
+
+  /* ---------- 顶部状态 ---------- */
+  function updateMeta() {
+    var v = current();
+    var txt = TITLES[v] || "";
+    if (v === "lib") {
+      txt += " · " + NS_LIB.count() + " 个作品";
+    } else if (v === "live") {
+      var pk = NS_LIB.peekPlay();
+      var b = null;
+      try { b = JSON.parse(localStorage.getItem("ns_live_bundle") || "null"); } catch (e) {}
+      if (b && b.script) txt = "直播台 · 编辑器版";
+      else if (pk) txt = "直播台 · 仓库投递中";
+      else txt = "直播台 · 文件版";
+    }
+    $("shMeta").textContent = txt;
+    var badge = $("libBadge");
+    var n = NS_LIB.count();
+    badge.hidden = n <= 0;
+    badge.textContent = n > 99 ? "99+" : String(n);
+  }
+
+  /* ---------- 仓库 ---------- */
+  function el(tag, cls, text) {
+    var d = document.createElement(tag);
+    if (cls) d.className = cls;
+    if (text !== undefined && text !== null) d.textContent = text;
+    return d;
+  }
+
+  function workCard(w) {
+    var card = el("div", "work");
+
+    card.appendChild(el("h4", null, w.name || "未命名"));
+
+    var meta = el("div", "wmeta");
+    var m = (w.script && w.script.meta) || {};
+    var n = (w.script && w.script.timeline) ? w.script.timeline.length : 0;
+    var fduration = m.duration ? (m.duration + "s") : "?";
+    meta.appendChild(el("span", "tag", ({ live: "直播", editor: "编辑器", import: "导入", manual: "手存" })[w.source] || w.source || "作品"));
+    meta.appendChild(el("span", null, n + " 事件 · " + fduration));
+    meta.appendChild(el("br"));
+    meta.appendChild(el("span", null, "更新 " + NS_LIB.stamp(w.updatedAt)));
+    card.appendChild(meta);
+
+    var acts = el("div", "acts");
+
+    var bPlay = el("button", "sh-btn mini primary", "▶ 重播");
+    bPlay.addEventListener("click", function () {
+      if (!NS_LIB.play(w.id)) { toast("投递失败，存储可能满了"); return; }
+      var fr = $("frLive");
+      fr.dataset.loaded = "";
+      navIntent("live", "work");
+      fr.src = "index.html?work=1&t=" + Date.now();
+      fr.dataset.loaded = "1";
+      show("live");
+      toast("已投递到直播台：「" + (w.name || "未命名") + "」");
+    });
+    acts.appendChild(bPlay);
+
+    var bEdit = el("button", "sh-btn mini ghost", "✎ 改");
+    bEdit.addEventListener("click", function () {
+      try {
+        localStorage.setItem("ns_draft_v1", JSON.stringify({
+          script: w.script, faces: w.faces, at: Date.now(), from: "library", name: w.name
+        }));
+      } catch (e) { toast("写入草稿失败"); return; }
+      var fr = $("frEdit");
+      fr.dataset.loaded = "";
+      navIntent("edit", "work");
+      fr.src = "editor.html?work=1&t=" + Date.now();
+      fr.dataset.loaded = "1";
+      show("edit");
+      toast("已载入加工坊草稿");
+    });
+    acts.appendChild(bEdit);
+
+    var bRen = el("button", "sh-btn mini ghost", "✎名");
+    bRen.addEventListener("click", function () {
+      var name = prompt("作品名：", w.name || "");
+      if (name === null) return;
+      NS_LIB.rename(w.id, name.trim() || "未命名");
+      renderLib();
+      toast("已改名");
+    });
+    acts.appendChild(bRen);
+
+    var bDup = el("button", "sh-btn mini ghost", "⧉");
+    bDup.title = "复制一份";
+    bDup.addEventListener("click", function () {
+      NS_LIB.save({
+        name: (w.name || "未命名") + " · 副本",
+        source: w.source, script: w.script, faces: w.faces
+      });
+      renderLib();
+      toast("已复制");
+    });
+    acts.appendChild(bDup);
+
+    var bDel = el("button", "sh-btn mini danger", "🗑");
+    bDel.title = "删除";
+    bDel.addEventListener("click", function () {
+      if (!confirm("删除「" + (w.name || "未命名") + "」？不可恢复。")) return;
+      NS_LIB.remove(w.id);
+      renderLib();
+      toast("已删除");
+    });
+    acts.appendChild(bDel);
+
+    card.appendChild(acts);
+    return card;
+  }
+
+  function renderLib() {
+    var items = NS_LIB.list();
+    var grid = $("libGrid");
+    grid.innerHTML = "";
+    $("libEmpty").hidden = items.length > 0;
+    for (var i = 0; i < items.length; i++) grid.appendChild(workCard(items[i]));
+    var u = NS_LIB.usage();
+    $("libUsage").textContent = items.length + " 个 · " + u.pretty;
+    updateMeta();
+  }
+
+  /* ---------- 设置 ---------- */
+  function renderSet() {
+    var wrap = $("setWrap");
+    wrap.innerHTML = "";
+
+    /* —— 演出 —— */
+    var g1 = el("div", "set-group");
+    g1.appendChild(el("div", "set-head", "🎛 演出"));
+    var schema = NS_SET.schema();
+    var s = NS_SET.all();
+    for (var i = 0; i < schema.length; i++) {
+      if (schema[i].key === "keepScreenOn") continue;
+      if (schema[i].group === "bili") continue;
+      g1.appendChild(setRow(schema[i], s));
+    }
+    wrap.appendChild(g1);
+
+    /* ⑥ B站弹幕源 独立分组 */
+    var gb = el("div", "set-group");
+    gb.appendChild(el("div", "set-head", "📡 B站弹幕源（真人评论当弹幕）"));
+    for (var bi = 0; bi < schema.length; bi++) {
+      if (schema[bi].group === "bili") gb.appendChild(setRow(schema[bi], s));
+    }
+    if (gb.childNodes.length > 1) wrap.appendChild(gb);
+
+
+    /* —— 直播台 —— */
+    var g2 = el("div", "set-group");
+    g2.appendChild(el("div", "set-head", "▶ 直播台"));
+    g2.appendChild(actionRow("强制重载直播台", "清掉桥接缓存导致的「改了没生效」", "↻ 重载", function () {
+      var fr = $("frLive");
+      fr.dataset.loaded = "";
+      fr.removeAttribute("src");
+      delete fr.dataset.loaded;
+      if (current() === "live") ensureFrame("live");
+      toast("直播台已重新加载");
+    }));
+    g2.appendChild(actionRow("还原为文件版剧本", "清除「编辑器应用」的投递，回到 config.js", "⟲ 还原", function () {
+      try { localStorage.removeItem("ns_live_bundle"); } catch (e) {}
+      try { localStorage.removeItem("ns_play_work"); } catch (e) {}
+      var fr = $("frLive");
+      fr.dataset.loaded = "";
+      navIntent("live", "reset");
+      fr.src = "index.html?reset=1&t=" + Date.now();
+      fr.dataset.loaded = "1";
+      show("live");
+      toast("已还原文件版");
+    }));
+    wrap.appendChild(g2);
+
+    /* —— 数据 —— */
+    var g3 = el("div", "set-group");
+    g3.appendChild(el("div", "set-head", "💾 数据"));
+    var u = NS_LIB.usage();
+    g3.appendChild(infoRow("仓库占用", u.count + " 个作品 · " + u.pretty));
+    g3.appendChild(actionRow("清空仓库", "把 ns_library 里的作品全删掉", "清空", function () {
+      if (!confirm("清空仓库？所有已存作品都会被删除。")) return;
+      NS_LIB.clear();
+      renderLib();
+      toast("仓库已清空");
+    }));
+    g3.appendChild(actionRow("清除加工坊草稿", "ns_draft_v1", "清除", function () {
+      try { localStorage.removeItem("ns_draft_v1"); } catch (e) {}
+      toast("草稿已清除");
+    }));
+    g3.appendChild(actionRow("恢复默认设置", "设置项回到出厂值", "重置", function () {
+      NS_SET.reset();
+      renderSet();
+      toast("设置已重置");
+    }));
+    wrap.appendChild(g3);
+
+    /* —— 关于 —— */
+    var g4 = el("div", "set-group");
+    g4.appendChild(el("div", "set-head", "ℹ 关于"));
+    g4.appendChild(infoRow("应用", "超天酱工作室 · 直播间"));
+    g4.appendChild(infoRow("素材", "《主播女孩重度依赖》游戏本体真实 PNG"));
+    g4.appendChild(infoRow("音频", "WebAudio 程序化合成，无音频文件"));
+    g4.appendChild(infoRow("外壳", "WebView 套壳 · com.needy.streamer v1.0"));
+    wrap.appendChild(g4);
+
+    wrap.appendChild(el("div", "set-foot", "改完设置回直播台点一次 ↻ 重载即可生效"));
+  }
+
+  function setRow(item, s) {
+    var row = el("div", "set-row");
+    var lab = el("div", "lab");
+    lab.appendChild(el("b", null, item.label));
+    if (item.hint) lab.appendChild(el("span", null, item.hint));
+    row.appendChild(lab);
+
+    var val = s[item.key];
+
+    if (item.type === "bool") {
+      var sw = el("button", "switch" + (val ? " on" : ""));
+      sw.type = "button";
+      sw.addEventListener("click", function () {
+        var nv = !sw.classList.contains("on");
+        sw.classList.toggle("on", nv);
+        NS_SET.set(item.key, nv);
+        toast(item.label + "：" + (nv ? "开" : "关"));
+      });
+      row.appendChild(sw);
+    } else if (item.type === "range") {
+      var r = document.createElement("input");
+      r.type = "range"; r.min = item.min; r.max = item.max; r.value = val;
+      var out = el("b", null, String(val));
+      out.style.minWidth = "30px";
+      out.style.textAlign = "right";
+      out.style.fontSize = "12px";
+      out.style.color = "var(--pink-d)";
+      r.addEventListener("input", function () {
+        out.textContent = r.value;
+        NS_SET.set(item.key, Number(r.value));
+      });
+      row.appendChild(r);
+      row.appendChild(out);
+    } else if (item.type === "text") {
+      var ti = document.createElement("input");
+      ti.type = "text";
+      ti.className = "set-text";
+      ti.value = (val === undefined || val === null) ? "" : String(val);
+      if (item.placeholder) ti.placeholder = item.placeholder;
+      ti.style.minWidth = "118px";
+      ti.style.maxWidth = "48%";
+      ti.style.textAlign = "right";
+      ti.style.fontSize = "12px";
+      ti.style.padding = "6px 8px";
+      ti.style.borderRadius = "10px";
+      ti.style.border = "1px solid rgba(160,130,220,.45)";
+      ti.style.background = "#fff8ff";
+      ti.style.color = "#4020c0";
+      var saveT = null;
+      ti.addEventListener("input", function () {
+        clearTimeout(saveT);
+        saveT = setTimeout(function () { NS_SET.set(item.key, ti.value.trim()); }, 350);
+      });
+      ti.addEventListener("change", function () {
+        clearTimeout(saveT);
+        NS_SET.set(item.key, ti.value.trim());
+        toast(item.label + "：已保存，回直播台重载生效");
+      });
+      row.appendChild(ti);
+    } else if (item.type === "select") {
+      var sel = document.createElement("select");
+      for (var i = 0; i < item.options.length; i++) {
+        var o = document.createElement("option");
+        o.value = item.options[i].v;
+        o.textContent = item.options[i].t;
+        if (String(item.options[i].v) === String(val)) o.selected = true;
+        sel.appendChild(o);
+      }
+      sel.addEventListener("change", function () {
+        NS_SET.set(item.key, Number(sel.value));
+        toast(item.label + "已改，回直播台重载生效");
+      });
+      row.appendChild(sel);
+    }
+    return row;
+  }
+
+  function actionRow(title, hint, btnText, fn) {
+    var row = el("div", "set-row");
+    var lab = el("div", "lab");
+    lab.appendChild(el("b", null, title));
+    if (hint) lab.appendChild(el("span", null, hint));
+    row.appendChild(lab);
+    var b = el("button", "sh-btn mini ghost", btnText);
+    b.addEventListener("click", fn);
+    row.appendChild(b);
+    return row;
+  }
+
+  function infoRow(k, v) {
+    var row = el("div", "set-row");
+    var lab = el("div", "lab");
+    lab.appendChild(el("b", null, k));
+    lab.appendChild(el("span", null, v));
+    row.appendChild(lab);
+    return row;
+  }
+
+  /* ---------- 顶栏仓库按钮 ---------- */
+  function bindLibBar() {
+    $("btnSaveCur").addEventListener("click", function () {
+      var c = NS_LIB.capture();
+      if (!c.script) { toast("没抓到剧本：先去直播台/加工坊转一圈"); return; }
+      var name = (c.script.meta && c.script.meta.title) || "未命名作品";
+      NS_LIB.save({ name: name, source: c.source, script: c.script, faces: c.faces });
+      renderLib();
+      toast("已存入仓库：" + name);
+    });
+
+    $("btnExportAll").addEventListener("click", function () {
+      if (!NS_LIB.count()) { toast("仓库是空的"); return; }
+      var name = "needy-studio-library-" + Date.now() + ".json";
+      /* 壳内直写下载目录，浏览器回落 <a download> */
+      NS_IO.saveText(name, "application/json", NS_LIB.exportAll()).then(function (r) {
+        toast(r.ok
+          ? ("已导出 " + NS_LIB.count() + " 个作品 → " + r.where)
+          : "导出失败");
+      });
+    });
+
+    /* 导入：继续用 <input type=file>；壳里由 WebChromeClient.onShowFileChooser 弹系统选择器 */
+    $("fileImport").addEventListener("change", function (e) {
+      var f = e.target.files && e.target.files[0];
+      if (!f) { e.target.value = ""; return; }
+      var fr = new FileReader();
+      fr.onload = function () {
+        var r = NS_LIB.importAll(String(fr.result), true);
+        if (!r.ok) { toast("导入失败：" + r.error); return; }
+        renderLib();
+        toast("导入成功，新增 " + r.added + " 个");
+      };
+      fr.onerror = function () { toast("读取失败：" + f.name); };
+      fr.readAsText(f);
+      e.target.value = "";
+    });
+  }
+
+  /* ---------- 导航 ---------- */
+  function bindNav() {
+    var btns = $("shNav").querySelectorAll("button");
+    for (var i = 0; i < btns.length; i++) {
+      (function (b) {
+        b.addEventListener("click", function () { show(b.getAttribute("data-v")); });
+      })(btns[i]);
+    }
+  }
+
+  /* ---------- 启动 ---------- */
+  function boot() {
+    bindNav();
+    bindLibBar();
+    updateMeta();
+
+    var last = NS_SET.get("lastView") || "live";
+    if (last !== "live" && VIEWS.indexOf(last) >= 0) show(last);
+    else show("live");
+
+    // 首页顺便把仓库状态刷一下
+    setTimeout(updateMeta, 300);
+
+    NS_SET.set("firstRun", false);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>

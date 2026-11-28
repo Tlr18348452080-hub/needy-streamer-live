@@ -1,0 +1,10 @@
+_build/
+__pycache__/
+*.bak
+*.bak-*
+*.backup
+*.pre-f*
+_*.py
+_*.js
+*.log
+.DS_Store

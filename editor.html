@@ -1,0 +1,1770 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>超天酱直播间 · 可视化编辑器</title>
+<style>
+:root{
+  --bg:#140f20; --bg2:#1c1530; --bg3:#241b3a; --line:#372c52;
+  --fg:#ece7f6; --dim:#a498c2; --pink:#ff3d8b; --blue:#4cc9f0;
+  --ok:#2ecc71; --warn:#ffb703; --err:#ff5470;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--fg);overflow:hidden;
+  display:flex;flex-direction:column;
+  font:13px/1.5 -apple-system,BlinkMacSystemFont,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2{margin:0;font-size:14px}
+button{font:inherit;cursor:pointer;color:var(--fg);background:var(--bg3);
+  border:1px solid var(--line);border-radius:8px;padding:6px 10px;transition:.15s}
+button:hover{background:#2f2450;border-color:#4a3c6e}
+button.primary{background:linear-gradient(135deg,#ff3d8b,#7a4bd6);border-color:transparent;font-weight:600}
+button.ghost{background:transparent}
+input,select,textarea{font:inherit;color:var(--fg);background:#100c1c;border:1px solid var(--line);
+  border-radius:7px;padding:5px 7px;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--pink)}
+textarea{resize:vertical;min-height:64px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+option{background:#1a1330}
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#3a2e57;border-radius:9px}
+::-webkit-scrollbar-track{background:transparent}
+
+#top{flex:0 0 auto;min-height:44px;display:flex;align-items:center;justify-content:space-between;
+  gap:8px;padding:6px 12px;background:var(--bg2);border-bottom:1px solid var(--line);
+  flex-wrap:wrap;position:sticky;top:0;z-index:30}
+.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:15px;white-space:nowrap}
+.brand .dot{width:11px;height:11px;border-radius:50%;background:var(--pink);
+  box-shadow:0 0 12px var(--pink);flex:0 0 auto}
+.brand .sub{font-weight:400;font-size:12px;color:var(--dim);margin-left:6px}
+/* 内嵌模式（壳内 iframe）：品牌行与壳重复，JS 之外再兜一层 */
+.inapp #top .brand{display:none}
+.acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.badge.ok{color:var(--ok);border-color:#1c5a37}
+.badge.dirty{color:var(--warn);border-color:#6b4a06}
+
+main{flex:1 1 auto;min-height:0;display:grid;gap:8px;padding:8px;
+  grid-template-columns:330px minmax(420px,1fr) 372px}
+.col{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;flex:0 0 auto;min-width:0;max-width:100%}
+.card>h2{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.hint{font-size:11px;color:var(--dim);font-weight:400}
+.empty{color:var(--dim);font-size:12px;padding:10px;text-align:center}
+
+/* 素材库 */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px}
+.tabs button{padding:4px 8px;font-size:12px;border-radius:7px}
+.tabs button.on{background:linear-gradient(135deg,#ff3d8b55,#7a4bd655);border-color:var(--pink);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px;
+  max-height:270px;overflow-y:auto;margin-top:7px;padding:2px}
+.mat{position:relative;padding:0;border-radius:8px;overflow:hidden;background:#0d0a16;
+  border:1px solid var(--line);aspect-ratio:348/227}
+.mat img{width:100%;height:100%;object-fit:contain;display:block;
+  background:
+    linear-gradient(45deg,#1a1428 25%,transparent 25%,transparent 75%,#1a1428 75%) 0 0/12px 12px,
+    linear-gradient(45deg,#1a1428 25%,#120d1e 25%,#120d1e 75%,#1a1428 75%) 6px 6px/12px 12px}
+.mat.danger{border-color:var(--err);box-shadow:0 0 0 1px var(--err) inset}
+.mat.danger::after{content:"全屏";position:absolute;left:0;bottom:0;right:0;font-size:9px;
+  background:#ff5470cc;color:#fff;text-align:center;letter-spacing:1px}
+.mat.on{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.mat .nm{display:none}
+.detail{margin-top:8px;font-size:12px;color:var(--dim);border-top:1px dashed var(--line);padding-top:8px;min-height:52px}
+.detail b{color:var(--fg)}
+.detail .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pill{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--line)}
+.pill.ok{color:var(--ok);border-color:#1c5a37}
+.pill.err{color:var(--err);border-color:#7a2036}
+
+/* 表情映射 */
+.frow{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid #221a38}
+.frow img{width:40px;height:27px;object-fit:contain;background:#0d0a16;border-radius:5px;flex:0 0 auto}
+.frow .fn{width:68px;flex:0 0 auto;font-size:12px;font-weight:600}
+.frow select{flex:1;min-width:0;font-size:11px;padding:3px 5px}
+.frow .warn{color:var(--err);font-size:11px;flex:0 0 auto}
+
+/* 时间轴 */
+.tlbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.tlbar select{width:auto}
+#tlBody{max-height:330px;overflow-y:auto;display:flex;flex-direction:column;gap:3px}
+.tl-row{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;
+  border:1px solid transparent;background:#191230}
+.tl-row:hover{background:#221a3c}
+.tl-row.sel{border-color:var(--pink);background:#2a1a3c}
+.tl-row .tl-t{width:66px;flex:0 0 auto;font-size:11px;padding:2px 4px;text-align:right}
+.tg{font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid transparent;white-space:nowrap;flex:0 0 auto}
+.tl-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.mini{padding:1px 6px;font-size:11px;border-radius:6px}
+.mini.del{color:var(--err)}
+
+/* 表单 */
+.field{margin-bottom:8px}
+.field label{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
+.field .sub{font-size:10px;color:#7d7196}
+.fh{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.facebox{display:flex;gap:8px;align-items:flex-start}
+.facebox img{width:88px;height:58px;object-fit:contain;background:#0d0a16;border-radius:7px;flex:0 0 auto}
+
+/* 预览 */
+.pvwrap{position:relative;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--line);max-width:100%}
+.pvwrap canvas{width:100%;height:auto;max-width:100%;display:block}
+/* 贴图层：叠在预览 canvas 上（同一坐标系），不拦截鼠标 */
+.pv-stickers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.pv-stk{position:absolute;transform:translate(-50%,-50%)}
+.pv-stk>img{display:block;width:100%;height:auto;image-rendering:pixelated}
+/* 贴图动效：key 与 JSON / 直播页 style.css 完全一致。
+   注意动画类必须挂在 <img> 上——外层 .pv-stk 靠 transform:translate(-50%,-50%) 定位，
+   keyframes 里的 transform 会把它顶掉，挂外层贴纸会跑偏半个身位 */
+@keyframes sa-float{0%,100%{transform:translateY(0);}50%{transform:translateY(-8%);}}
+@keyframes sa-bounce{0%,100%{transform:translateY(0) scaleY(1);}30%{transform:translateY(-14%) scaleY(1.04);}60%{transform:translateY(0) scaleY(.96);}}
+@keyframes sa-sway{0%,100%{transform:translateX(-5%) rotate(-2deg);}50%{transform:translateX(5%) rotate(2deg);}}
+@keyframes sa-pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.09);}}
+@keyframes sa-shake{0%,100%{transform:translate(0,0);}20%{transform:translate(-4%,0);}40%{transform:translate(4%,0);}60%{transform:translate(-3%,0);}80%{transform:translate(3%,0);}}
+@keyframes sa-fadeIn{0%{opacity:0;transform:translateY(6%) scale(.94);}100%{opacity:1;transform:translateY(0) scale(1);}}
+.sa-float{animation:sa-float 2.6s ease-in-out infinite}
+.sa-bounce{animation:sa-bounce 1.5s ease-in-out infinite}
+.sa-sway{animation:sa-sway 2.2s ease-in-out infinite}
+.sa-pulse{animation:sa-pulse 1.8s ease-in-out infinite}
+.sa-shake{animation:sa-shake .7s ease-in-out infinite}
+.sa-fadeIn{animation:sa-fadeIn .9s ease-out 1 both}
+/* 表情映射行：一行里塞「素材来源 + 动效」两个下拉 */
+.fcol{display:flex;gap:4px;flex:1;min-width:0}
+.fcol select{flex:1;min-width:0}
+/* 贴图库 */
+.stkbar{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.stklist{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.stklist .stk{position:relative;width:54px;height:54px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#0d0a16}
+.stklist .stk img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.stklist .stk .del{position:absolute;top:0;right:0;border:0;background:#000000cc;color:#ff6b6b;font-size:10px;line-height:1;padding:3px 4px;cursor:pointer;border-radius:0 0 0 6px}
+.stklist .sub{width:100%;font-size:11px;color:var(--dim)}
+.pvbar{display:flex;align-items:center;gap:8px;margin-top:7px}
+.pvbar input[type=range]{flex:1;padding:0;background:transparent;border:0}
+.pvbar .tm{font-size:11px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* lint */
+.lint{max-height:190px;overflow-y:auto;font-size:12px}
+.li{display:flex;gap:7px;padding:4px 6px;border-radius:7px;background:#191230;margin-bottom:4px;align-items:flex-start}
+.li .ic{flex:0 0 auto}
+.li.err{border-left:3px solid var(--err)}
+.li.warn{border-left:3px solid var(--warn)}
+.li.info{border-left:3px solid var(--blue)}
+.li .jump{margin-left:auto;font-size:11px;color:var(--dim);cursor:pointer;flex:0 0 auto}
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+#modal.on{display:flex}
+#modal .box{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px;
+  width:min(900px,100%);max-height:86vh;overflow:auto}
+#modal .box h3{margin:0 0 8px;font-size:14px}
+#modal textarea{min-height:320px;font-size:12px;white-space:pre}
+@media (max-width:1100px){
+  /* 手机竖屏(~360 CSS px) / 壳内 iframe 一律走这里 */
+  body{display:block;overflow:auto}
+  main{grid-template-columns:1fr;flex:none;height:auto;overflow:visible}
+  .col{overflow:visible}
+  /* 顶栏折行后变高，锚点留位跟着抬高，否则跳转被顶栏盖住 */
+  .card{scroll-margin-top:140px}
+  /* 顶栏：8 个按钮塞不进 360px。改折行三列网格，绝不用横滑 */
+  #top{flex-wrap:wrap;padding:6px 8px;gap:6px}
+  #top .brand{font-size:13px;flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  #top .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+    flex:1 1 100%;width:100%;min-width:0;overflow:visible;justify-content:stretch}
+  #top .acts button{width:100%;min-width:0;padding:6px 4px;font-size:11px;border-radius:7px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #top .acts .badge{white-space:nowrap;justify-self:center}
+}
+</style>
+</head>
+<body>
+
+<header id="top">
+  <div class="brand"><span class="dot"></span>超天酱直播间 · 可视化编辑器
+    <span class="sub" id="statLine">…</span></div>
+  <div class="acts">
+    <button id="btnReload" class="ghost">↻ 重读 config.js</button>
+    <button id="btnFactoryReset" class="ghost" title="把当前剧本整个清空（不是回 config.js 原版）">⟲ 重置（清空）</button>
+    <button id="btnUndo" class="ghost">撤销</button>
+    <button id="btnDraftSave" class="ghost">存草稿</button>
+    <button id="btnDraftLoad" class="ghost">读草稿</button>
+    <button id="btnExportFaces" class="ghost">导出表情映射</button>
+    <button id="btnAIGen" class="primary">✨ AI生成剧情</button>
+    <button id="btnExport" class="primary">导出 config.js</button>
+    <button id="btnApplyLive" class="primary">▶ 应用到直播</button>
+    <button id="btnClearLive" class="ghost">⟲ 取消应用</button>
+    <label class="badge" style="cursor:pointer;display:inline-flex;align-items:center;gap:5px"><input type="checkbox" id="allowFullScene" style="margin:0" />全屏帧可演出</label>
+    <span id="dirty" class="badge ok">已同步</span>
+  </div>
+</header>
+
+<main>
+  <!-- ================= 左栏 ================= -->
+  <section class="col">
+    <div class="card">
+      <h2>素材库 <span class="hint">红框＝全屏帧：禁接表情，但可作「全屏演出」</span></h2>
+      <div class="tabs" id="matTabs">
+        <button data-tab="cho" class="on">超天酱</button>
+        <button data-tab="ame">ame</button>
+        <button data-tab="bg">背景</button>
+        <button data-tab="ui">界面</button>
+        <button data-tab="icon">图标</button>
+      </div>
+    <input id="matQ" placeholder="搜索素材名…" />
+      <div class="stkbar">
+        <button id="btnImportStk" class="mini">＋导入贴图</button>
+        <span class="sub" id="stkCount">贴图库 0 张</span>
+        <input type="file" id="stkFile" accept="image/*" style="display:none" />
+      </div>
+      <div class="stklist" id="stkList"></div>
+      <div class="grid" id="matGrid"></div>
+      <div class="detail" id="matDetail">点一个素材看详情</div>
+    </div>
+
+    <div class="card">
+      <h2>表情映射 <span class="hint">表情名 → 立绘动画</span></h2>
+      <div id="faceList"></div>
+    </div>
+  </section>
+
+  <!-- ================= 中栏 ================= -->
+  <section class="col">
+    <div class="card">
+      <h2>直播间信息</h2>
+      <div id="metaForm"></div>
+      <div class="field">
+        <label>角色配色 <span class="sub">（外观配色，8 个颜色）</span></label>
+        <div id="lookForm"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>时间轴 <span class="hint" id="tlCount"></span></h2>
+      <div class="tlbar">
+        <select id="addType"></select>
+        <button id="btnAdd">＋ 添加事件</button>
+        <button id="btnSort">按时间排序</button>
+        <input id="tlQ" placeholder="搜索台词…" style="width:130px" />
+      </div>
+      <div id="tlBody"></div>
+    </div>
+
+    <div class="card">
+      <h2>迷你预览 <span class="hint">不用开直播间就能看效果</span></h2>
+      <div class="pvwrap"><canvas id="pv" width="696" height="454"></canvas><div class="pv-stickers" id="pvStk"></div></div>
+      <div class="pvbar">
+        <button id="btnPlay">▶</button>
+        <input id="pvRange" type="range" min="0" max="100" step="0.1" value="0" />
+        <span class="tm" id="pvTime">0.0 / 168.0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>粘贴台词，自动生成事件 <span class="hint">想省事就用这个</span></h2>
+      <textarea id="paste" placeholder="台词：大家好呀——我是超天酱。
+[12.5] 评论 海月：来了来了
+刷屏 hype 5 4
+打赏 三日月 500：加油！
+特效 flash
+系统 直播开始
+背景 horror
+数据 viewers=42 likes=180 mood=+6
+结束"></textarea>
+      <div class="row" style="display:flex;gap:6px;margin-top:7px">
+        <button id="btnParse" class="primary">解析</button>
+        <button id="btnAppend">追加到时间轴</button>
+        <button id="btnReplace">替换时间轴</button>
+      </div>
+      <div class="detail" id="parseOut"></div>
+    </div>
+  </section>
+
+  <!-- ================= 右栏 ================= -->
+  <section class="col">
+    <div class="card">
+      <h2>事件属性 <span class="hint">选中时间轴里的一条</span></h2>
+      <div id="form"></div>
+    </div>
+
+    <div class="card">
+      <h2>评论池 / 用户名</h2>
+      <div id="poolsForm"></div>
+    </div>
+
+    <div class="card">
+      <h2>检查与提示 <span class="hint">保存前扫一眼</span></h2>
+      <div class="lint" id="lint"></div>
+      <div style="margin-top:8px;display:flex;gap:6px">
+        <button id="btnLint">重新检查</button>
+        <button id="btnCopyFaces">复制表情映射</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modal"><div class="box">
+  <h3 id="modalTitle">导出</h3>
+  <textarea id="modalText" spellcheck="false"></textarea>
+  <div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end">
+    <button id="btnCopy">复制</button>
+    <button id="btnDownload">下载文件</button>
+    <button id="btnCloseModal" class="primary">关闭</button>
+  </div>
+</div></div>
+
+<!-- 文件 IO 助手：加工坊「下载文件」用它落盘（壳内走 NSIO 桥） -->
+<script src="ns_io.js"></script>
+<script src="asset_index.js"></script>
+<script src="asset_safety.js"></script>
+<script src="assets.js"></script>
+<script src="ns_stickers.js"></script>
+<script src="config.js"></script>
+<!-- ✨ AI一键生成剧情：api_key.js 存 Key/模型，ai.js 存逻辑（必须在 config.js 之后） -->
+<script src="api_key.js"></script>
+<script src="ai.js"></script>
+<script>
+/* =========================================================
+ * editor.html · 可视化剧本编辑器
+ * 纯前端：读 config.js / assets.js / asset_index.js / asset_safety.js
+ * 改完导出成新的 config.js 覆盖回去即可（浏览器不能直接写文件）
+ * ========================================================= */
+"use strict";
+
+/* ---------------- 0. 数据源 ---------------- */
+const IDX    = window.NS_ASSET_INDEX  || {};
+const SAFE   = window.NS_ASSET_SAFETY || { full: [], safe: [] };
+const FULL   = new Set(SAFE.full || []);
+
+/* ③ 全屏帧「可演出」开关：FULL 里的全屏不透明帧允许作为「全屏演出」铺满舞台（仍然禁止接进 faces） */
+const FULL_LIST = Array.from(FULL).slice().sort();
+const ALLOW_KEY = "ns_allow_full_scene";
+let ALLOW_FULL_SCENE = (function () {
+  try { const v = localStorage.getItem(ALLOW_KEY); return v === null ? true : v === "1"; } catch (e) { return true; }
+})();
+function sceneOptions(cur) {
+  return (cur && FULL_LIST.indexOf(cur) < 0 ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + "</option>" : "") +
+         '<option value=""' + (cur ? "" : " selected") + ">（未选择）</option>" +
+         FULL_LIST.map(function (a) {
+           return '<option value="' + esc(a) + '"' + (a === cur ? " selected" : "") + ">" + esc(a) + "</option>";
+         }).join("");
+}
+const ASSETS = window.STREAM_ASSETS   || { anims: {}, backgrounds: {}, ui: {}, icons: [] };
+const BASE   = ASSETS.base || "assets/";
+const FPS    = ASSETS.animFps || 8;
+
+const FACE_LIST = ["normal","smile","laugh","surprise","panic","angry","sad","cry",
+                   "love","wink","dead","thinking","smug","sparkle","scared","serious"];
+/* 「选择」下拉的中文显示名 —— 只改显示，<option value> 仍是英文字段名（写进 JSON 的数据键，不能动） */
+const FACE_CN = { normal:"普通", smile:"微笑", laugh:"大笑", surprise:"惊讶", panic:"慌张",
+                  angry:"生气", sad:"难过", cry:"哭泣", love:"心动", wink:"眨眼",
+                  dead:"倒下", thinking:"思考", smug:"得意", sparkle:"闪耀", scared:"害怕", serious:"严肃" };
+const KIND_CN = { flash:"闪光", shake:"震动", glitch:"故障" };
+function optCN(k, v) {
+  const m = k === "kind" ? KIND_CN : (k === "face" ? FACE_CN : null);
+  const c = m && m[v];
+  return c ? c + "（" + v + "）" : v;
+}
+function faceCN(f) { return optCN("face", f); }
+/* 表单字段名同样只做「显示中文」——数据里的键还是英文 */
+const FIELD_CN = { t:"时间", text:"文本", face:"表情", dur:"时长", user:"用户名", amount:"金额",
+                   pool:"弹幕池", count:"条数", viewers:"观众数", likes:"点赞数",
+                   mood:"心情", stress:"压力", kind:"特效", scene:"全屏演出帧", bg:"背景",
+                   src:"贴图", x:"横坐标", y:"纵坐标", w:"宽度", anim:"动画" };
+function fieldLabel(k) { return FIELD_CN[k] ? FIELD_CN[k] + "（" + k + "）" : k; }
+/* 出厂内置的弹幕池名（config.js 里的 pools 键）——同样只做显示中文 */
+const POOL_CN = { hype:"热场", love:"喜爱", weird:"迷惑", hate:"黑粉", sc:"醒目留言" };
+function poolCN(k) { return POOL_CN[k] ? POOL_CN[k] + "（" + k + "）" : k; }
+const CHO = Object.keys(ASSETS.anims || {}).filter(k => k.indexOf("cho/") === 0).sort();
+const AME = Object.keys(ASSETS.anims || {}).filter(k => k.indexOf("ame/") === 0).sort();
+const BGS = Object.keys(ASSETS.backgrounds || {}).sort();
+const UIFILES = (function () {
+  const s = new Set();
+  (IDX.ui || []).forEach(f => s.add(f));
+  Object.keys(ASSETS.ui || {}).forEach(k => s.add(String(ASSETS.ui[k]).split("/").pop()));
+  return Array.from(s).sort();
+})();
+const ICONFILES = (function () {
+  const arr = (ASSETS.icons || []).map(n => n.indexOf(".png") > -1 ? n : n + ".png");
+  return (arr.length ? arr : (IDX.icon || [])).slice().sort();
+})();
+
+/* 事件类型规格：字段顺序 = 导出顺序 */
+const SPEC = {
+  face   : { label: "表情切换", color: "#7a4bd6", fields: [{ k: "face", t: "face" }] },
+  say    : { label: "台词",     color: "#ff3d8b", fields: [ { k: "text", t: "text" }, { k: "face", t: "face" },
+                                                            { k: "dur", t: "num", hint: "留空＝按字数自动算" } ] },
+  comment: { label: "评论",     color: "#3aa0ff", fields: [{ k: "user", t: "user" }, { k: "text", t: "text" }] },
+  burst  : { label: "刷屏",     color: "#00b894", fields: [ { k: "pool", t: "pool" }, { k: "count", t: "num" },
+                                                            { k: "dur", t: "num" } ] },
+  sc     : { label: "醒目留言", color: "#ffb703", fields: [ { k: "user", t: "user" }, { k: "amount", t: "num" },
+                                                            { k: "text", t: "text" } ] },
+  stat   : { label: "数据变化", color: "#8e8e93", fields: [ { k: "viewers", t: "text" }, { k: "likes", t: "text" },
+                                                            { k: "mood", t: "text" }, { k: "stress", t: "text" },
+                                                            { k: "money", t: "text" } ] },
+  fx     : { label: "特效",     color: "#e84393", fields: [{ k: "kind", t: "select", opts: ["flash", "shake", "glitch"] }] },
+  system : { label: "系统提示", color: "#636e72", fields: [{ k: "text", t: "text" }] },
+  title  : { label: "标题",     color: "#0984e3", fields: [{ k: "text", t: "text" }] },
+  bg     : { label: "背景",     color: "#00cec9", fields: [{ k: "bg", t: "bg" }] },
+  scene  : { label: "全屏演出", color: "#ff6b9d", fields: [{ k: "scene", t: "scene" }] },
+  sticker: { label: "舞台贴纸", color: "#c56cf0", fields: [ { k: "src", t: "stk" }, { k: "x", t: "num", dflt: 50 },
+                                                            { k: "y", t: "num", dflt: 72 }, { k: "w", t: "num", dflt: 26 },
+                                                            { k: "anim", t: "stkanim" },
+                                                            { k: "dur", t: "num", hint: "留空 / 0 ＝ 一直在" } ] },
+  clearSticker: { label: "清除贴纸", color: "#9c88ff", fields: [] },
+  end    : { label: "结束",     color: "#d63031", fields: [] }
+};
+const TYPE_ORDER = ["say","comment","burst","sc","face","stat","fx","system","title","bg","scene","sticker","clearSticker","end"];
+const LOOK_KEYS = ["hair","hairDark","skin","line","cloth","clothLight","accent","eye"];
+const LOOK_LABEL = { hair:"头发", hairDark:"头发暗部", skin:"皮肤", line:"线稿",
+                     cloth:"衣服", clothLight:"衣服亮部", accent:"强调色", eye:"眼睛" };
+const NUM_KEYS = { t:1, dur:1, count:1, amount:1, x:1, y:1, w:1 };
+
+/* ---------------- 1. 小工具 ---------------- */
+const $  = s => document.querySelector(s);
+const $$ = s => Array.prototype.slice.call(document.querySelectorAll(s));
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const num = n => { const v = Math.round((+n || 0) * 10) / 10; return String(v); };
+const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+const NAME_COLORS = ["#ff7ab8","#7ad3ff","#ffd166","#9b8cff","#5ee7a0",
+                     "#ff9f6b","#f38ba8","#a6e3a1","#89b4fa"];
+const nameColor = n => {
+  let h = 0; n = String(n || "");
+  for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0;
+  return NAME_COLORS[h % NAME_COLORS.length];
+};
+
+/* ---------------- 2. 状态 ---------------- */
+const S = {
+  script: clone(window.STREAM_SCRIPT || { meta:{}, pools:{}, users:[], timeline:[] }),
+  faces : clone(ASSETS.faces || {}),
+  sel   : -1,
+  undo  : [],
+  dirty : false,
+  tab   : "cho",
+  q     : "",
+  matSel: null,
+  tlq   : "",
+  parsed: null,
+  pv    : { t: 0, playing: false, raf: 0, clock: 0 }
+};
+const IMG = {};                       // 图片缓存
+/* 加载完成时不要每张图都全量重画 → 合并到下一次 rAF，避免加载期高频刷屏 */
+let pvQueued = 0;
+function pvInvalidate() {
+  if (pvQueued) return;
+  pvQueued = requestAnimationFrame(function () { pvQueued = 0; prevDraw(); });
+}
+function img(src) {
+  if (!IMG[src]) { const i = new Image(); i.onload = pvInvalidate; i.src = src; IMG[src] = i; }
+  return IMG[src];
+}
+/* 动画帧缓存：整条动画一次性预热，杜绝“切到未加载完的帧 → 空白闪一下” */
+const ANIM_IMGS = {};
+let lastGood = null;   // 最近一次成功画出的立绘帧（跨动画兜底，避免切换瞬间空白）
+function animImgs(anim) {
+  if (ANIM_IMGS[anim]) return ANIM_IMGS[anim];
+  const fr = (ASSETS.anims || {})[anim] || [];
+  const arr = fr.map(function (id) { return img(BASE + anim + "/" + String(id).padStart(3, "0") + ".png"); });
+  ANIM_IMGS[anim] = arr;
+  return arr;
+}
+/* 从期望帧开始找第一张「已经加载好」的帧；都就绪则就是期望帧，彻底不再有空白帧 */
+function readyFrame(anim, prefer) {
+  const arr = animImgs(anim);
+  const n = arr.length; if (!n) return null;
+  const p = ((prefer % n) + n) % n;
+  for (let k = 0; k < n; k++) {
+    const im = arr[(p + k) % n];
+    if (im && im.complete && im.naturalWidth) return im;
+  }
+  return null;
+}
+function pushUndo() {
+  S.undo.push(JSON.stringify({ script: S.script, faces: S.faces }));
+  if (S.undo.length > 40) S.undo.shift();
+}
+function undo() {
+  if (!S.undo.length) { toast("没有可撤销的了"); return; }
+  const st = JSON.parse(S.undo.pop());
+  S.script = st.script; S.faces = st.faces;
+  renderAll(); markDirty();
+}
+function markDirty() {
+  S.dirty = true;
+  const d = $("#dirty");
+  d.className = "badge dirty"; d.textContent = "有改动·记得导出";
+}
+function markSynced() {
+  S.dirty = false;
+  const d = $("#dirty");
+  d.className = "badge ok"; d.textContent = "已同步";
+}
+let toastTimer = 0;
+function toast(msg) {
+  const d = $("#dirty");
+  d.className = "badge"; d.textContent = msg;
+  clearTimeout(toastTimer);
+  if (S.dirty) toastTimer = setTimeout(() => { d.className = "badge dirty"; d.textContent = "有改动·记得导出"; }, 1600);
+  else toastTimer = setTimeout(() => { d.className = "badge ok"; d.textContent = "已同步"; }, 1600);
+}
+
+/* ---------------- 3. 素材库 ---------------- */
+function matItems() {
+  const q = S.q.trim().toLowerCase();
+  const out = [];
+  const hit = n => !q || n.toLowerCase().indexOf(q) > -1;
+  if (S.tab === "cho" || S.tab === "ame") {
+    (S.tab === "cho" ? CHO : AME).forEach(function (n) {
+      if (!hit(n)) return;
+      out.push({ cat: S.tab, key: n, label: n.split("/")[1], thumb: BASE + n + "/000.png",
+                 danger: FULL.has(n), frames: (ASSETS.anims[n] || []).length });
+    });
+  } else if (S.tab === "bg") {
+    BGS.forEach(function (n) {
+      if (!hit(n)) return;
+      out.push({ cat: "bg", key: n, label: n, thumb: BASE + ASSETS.backgrounds[n], danger: false });
+    });
+  } else if (S.tab === "ui") {
+    UIFILES.forEach(function (f) {
+      if (!hit(f)) return;
+      out.push({ cat: "ui", key: f, label: f, thumb: BASE + "ui/" + f, danger: false });
+    });
+  } else {
+    ICONFILES.forEach(function (f) {
+      if (!hit(f)) return;
+      out.push({ cat: "icon", key: f, label: f.replace(".png", ""), thumb: BASE + "icon/" + f, danger: false });
+    });
+  }
+  return out;
+}
+function renderMats() {
+  const items = matItems();
+  $("#matGrid").innerHTML = items.map(function (o) {
+    const on = S.matSel && S.matSel.cat === o.cat && S.matSel.key === o.key;
+    return '<button class="mat' + (o.danger ? " danger" : "") + (on ? " on" : "") +
+           '" data-cat="' + esc(o.cat) + '" data-key="' + esc(o.key) + '" title="' + esc(o.label) + '">' +
+           '<img loading="lazy" src="' + esc(o.thumb) + '" alt="" /></button>';
+  }).join("") || '<div class="empty">没有匹配的素材</div>';
+  $("#matTabs").querySelectorAll("button").forEach(function (b) {
+    b.className = b.dataset.tab === S.tab ? "on" : "";
+  });
+  renderDetail();
+}
+function renderDetail() {
+  const d = $("#matDetail");
+  if (!S.matSel) { d.textContent = "点一个素材看详情"; return; }
+  const o = S.matSel;
+  const frames = (ASSETS.anims || {})[o.key] ? ASSETS.anims[o.key].length : null;
+  let h = "<div><b>" + esc(o.key) + "</b></div>";
+  if (frames) h += '<div>帧数 ' + frames + " 帧 · " + (348) + "×227 · 8fps</div>";
+  if (FULL.has(o.key)) h += '<div class="row"><span class="pill err">全屏不透明帧 · 禁止接进表情</span></div>';
+  if (FULL.has(o.key)) h += '<div class="row"><button data-use-scene="' + esc(o.key) + '"' + (ALLOW_FULL_SCENE ? "" : " disabled") +
+       '>＋ 用作全屏演出</button><span class="pill ok">铺满舞台</span></div>';
+  else if (o.key.indexOf("/") > -1 && (o.key.indexOf("cho/") === 0 || o.key.indexOf("ame/") === 0))
+    h += '<div class="row"><span class="pill ok">透明叠加立绘 · 可用于表情</span></div>';
+  if (o.key.indexOf("cho/") === 0) {
+    h += '<div class="row"><select id="setFace">' + FACE_LIST.map(f => '<option value="' + f + '">' + optCN("face", f) + "</option>").join("") +
+         '</select><button id="btnSetFace">把这条立绘设为该表情</button></div>';
+  }
+  if (o.cat === "bg") h += '<div class="row"><button data-use-bg="' + esc(o.key) + '">设为默认背景</button></div>';
+  d.innerHTML = h;
+}
+
+/* ---------------- 3.5 贴图库（导入的图片） ----------------
+ * 导入的图会等比压到 <=512px、转 png dataURL 存进 localStorage
+ * （WebView 走 file://，IndexedDB 被禁，只能这么存；上限约 5MB）
+ * 引用写法 "nsimg:img_xxx" —— 既能当表情立绘，也能当舞台贴纸（可调 xy + 动画）
+ */
+const STK = window.NS_STK;
+function faceSrcOf(v)  { return STK ? STK.faceSrc(v)  : (v || ""); }
+function faceAnimOf(v) { return STK ? STK.faceAnim(v) : "none"; }
+function fullFace(v)   { return STK ? STK.isFullFace(v, FULL) : FULL.has(v); }
+/* 贴纸事件里「选哪张图」的下拉 */
+function stkOptions(cur) {
+  const imgs = STK ? STK.list() : [];
+  let h = '<option value=""' + (cur ? "" : " selected") + ">（不显示）</option>";
+  h += imgs.map(function (o) {
+    const val = STK.PREFIX + o.id;
+    return '<option value="' + esc(val) + '"' + (val === cur ? " selected" : "") + ">🖼 " + esc(o.id) + "</option>";
+  }).join("");
+  if (cur && !imgs.some(function (o) { return STK.PREFIX + o.id === cur; }))
+    h += '<option value="' + esc(cur) + '" selected>' + esc(cur) + "（本机图库里没有）</option>";
+  return h;
+}
+/* 表情映射里「素材来源」的下拉：贴图库 + 素材动画，两类都支持 */
+function faceSrcOptions(cur) {
+  const imgs = STK ? STK.list() : [];
+  let h = "";
+  if (cur && cur.indexOf("nsimg:") !== 0 && CHO.indexOf(cur) < 0)
+    h += '<option value="' + esc(cur) + '" selected>' + esc(cur) + "（不在列表里）</option>";
+  if (imgs.length) {
+    h += '<optgroup label="贴图库（导入的）">' + imgs.map(function (o) {
+      const val = STK.PREFIX + o.id;
+      return '<option value="' + esc(val) + '"' + (val === cur ? " selected" : "") + ">🖼 " + esc(o.id) + "</option>";
+    }).join("") + "</optgroup>";
+  }
+  h += '<optgroup label="素材动画">' + CHO.map(function (a) {
+    return '<option value="' + esc(a) + '"' + (a === cur ? " selected" : "") + ">" +
+           (FULL.has(a) ? "⚠ " : "") + esc(a) + "</option>";
+  }).join("") + "</optgroup>";
+  return h;
+}
+function renderStkLib() {
+  const box = $("#stkList"); if (!box) return;
+  const items = STK ? STK.list() : [];
+  box.innerHTML = items.map(function (o) {
+    return '<div class="stk" data-id="' + esc(o.id) + '" title="' + esc(o.id) + "  |  引用写法 " + esc(STK.PREFIX + o.id) + '">' +
+           '<img src="' + esc(o.url) + '" alt="" />' +
+           '<button class="del" data-delstk="' + esc(o.id) + '" title="删除这张贴图">✕</button>' +
+           "</div>";
+  }).join("") || '<div class="sub">还没有贴图。点「＋导入贴图」选一张图——会自动压到 512px 以内、转成 png 存进浏览器本地；之后既能当表情立绘，也能当舞台贴纸（xy 和动画都能调）。</div>';
+  const c = $("#stkCount");
+  if (c) c.textContent = "贴图库 " + items.length + " 张";
+}
+/* ---------------- 4. 表情映射 ---------------- */
+function faceThumb(anim) {
+  if (!anim) return "";
+  if (STK && STK.isImported(anim)) return STK.get(anim.slice(STK.PREFIX.length)) || "";
+  return BASE + anim + "/000.png";
+}
+function renderFaces() {
+  $("#faceList").innerHTML = FACE_LIST.map(function (f) {
+    const raw = S.faces[f];
+    const cur = faceSrcOf(raw);
+    const anim = faceAnimOf(raw);
+    const imported = !!(STK && STK.isImported(cur));
+    const danger = !imported && FULL.has(cur);
+    return '<div class="frow">' +
+      '<img src="' + esc(faceThumb(cur)) + '" alt="" />' +
+      '<span class="fn" title="' + f + '">' + (FACE_CN[f] || f) + "</span>" +
+      '<div class="fcol">' +
+        '<select data-face="' + f + '" title="用哪张立绘 / 哪张贴图">' + faceSrcOptions(cur) + "</select>" +
+        '<select data-faceanim="' + f + '" title="贴图动效（纯 CSS，直播页同款）">' +
+          (STK ? STK.ANIMS : ["none"]).map(function (a) {
+            return '<option value="' + a + '"' + (a === anim ? " selected" : "") + ">" +
+                   esc((STK && STK.ANIM_CN[a]) || a) + "</option>";
+          }).join("") +
+        "</select>" +
+      "</div>" +
+      (danger ? '<span class="warn">危险</span>' : (imported ? '<span class="pill ok">贴图</span>' : "")) +
+      (imported || !cur ? "" : '<button class="mini" data-play="' + esc(cur) + '">▶</button>') +
+    "</div>";
+  }).join("");
+}
+
+/* ---------------- 5. 直播间信息 ---------------- */
+function renderMeta() {
+  const m = S.script.meta || (S.script.meta = {});
+  $("#metaForm").innerHTML =
+    field("platform", "平台名", "text", m.platform) +
+    field("streamer", "主播名", "text", m.streamer) +
+    field("handle", "账号 ID", "text", m.handle) +
+    field("title", "标题", "text", m.title) +
+    field("duration", "总时长（秒）", "num", m.duration);
+  const look = m.look || (m.look = {});
+  LOOK_KEYS.forEach(function (k) { if (look[k] == null) look[k] = "#ffffff"; });
+  $("#lookForm").innerHTML = LOOK_KEYS.map(function (k) {
+    return '<div style="display:flex;align-items:center;gap:7px;margin-bottom:4px">' +
+      '<span style="flex:0 0 62px;font-size:11px;color:var(--dim)">' + LOOK_LABEL[k] + "</span>" +
+      '<input type="color" data-look="' + k + '" value="' + esc(look[k]) + '" style="width:38px;height:24px;padding:0;flex:0 0 auto" />' +
+      '<input data-look-text="' + k + '" value="' + esc(look[k]) + '" style="flex:1;font-size:11px" />' +
+    "</div>";
+  }).join("");
+}
+function field(k, label, type, val, hint, attrs) {
+  const id = "f_" + k;
+  let inp;
+  if (type === "num") inp = '<input id="' + id + '" type="number" step="0.1" data-k="' + k + '" value="' + esc(val == null ? "" : val) + '" ' + (attrs || "") + " />";
+  else inp = '<input id="' + id + '" data-k="' + k + '" value="' + esc(val == null ? "" : val) + '" ' + (attrs || "") + " />";
+  return '<div class="field"><label>' + esc(label) +
+         (hint ? ' <span class="sub">' + esc(hint) + "</span>" : "") + "</label>" + inp + "</div>";
+}
+
+/* ---------------- 6. 时间轴 ---------------- */
+function summarize(ev) {
+  switch (ev.type) {
+    case "say":     return "「" + (ev.text || "(空台词)") + "」" + (ev.face ? " · " + faceCN(ev.face) : "");
+    case "comment": return "@" + (ev.user || "?") + "：" + (ev.text || "");
+    case "burst":   return "刷屏 " + (ev.pool ? poolCN(ev.pool) : "?") + " ×" + (ev.count == null ? "?" : ev.count);
+    case "sc":      return "醒目留言 @" + (ev.user || "?") + " ¥" + (ev.amount == null ? "?" : ev.amount) + " " + (ev.text || "");
+    case "stat": {
+      const p = [];
+      ["viewers","likes","mood","stress","money"].forEach(function (k) { if (ev[k] != null && ev[k] !== "") p.push(k + "=" + ev[k]); });
+      return "数据 " + (p.join(" ") || "(空)");
+    }
+    case "face":    return "表情 → " + faceCN(ev.face || "?");
+    case "fx":      return "特效 " + (KIND_CN[ev.kind] || ev.kind || "闪光");
+    case "system":  return "系统：" + (ev.text || "");
+    case "title":   return "标题：" + (ev.text || "");
+    case "bg":      return "背景 → " + (ev.bg || "?");
+    case "scene":      return "全屏演出 → " + (ev.scene || "?");
+    case "sticker":    return "贴纸 " + (ev.src || "?") + " @ " +
+                              (ev.x == null || ev.x === "" ? 50 : ev.x) + "%, " + (ev.y == null || ev.y === "" ? 72 : ev.y) + "%" +
+                              " · " + ((STK && STK.ANIM_CN[ev.anim]) || ev.anim || "不动");
+    case "clearSticker": return "清除全部贴纸";
+    case "end":     return "—— 结束 ——";
+    default:        return JSON.stringify(ev);
+  }
+}
+function renderTimeline() {
+  const q = S.tlq.trim().toLowerCase();
+  const tl = S.script.timeline || [];
+  const rows = [];
+  tl.forEach(function (ev, i) {
+    if (q && summarize(ev).toLowerCase().indexOf(q) < 0) return;
+    rows.push({ ev: ev, i: i });
+  });
+  $("#tlBody").innerHTML = rows.map(function (o) {
+    const sp = SPEC[o.ev.type] || { label: o.ev.type, color: "#888" };
+    return '<div class="tl-row' + (S.sel === o.i ? " sel" : "") + '" data-i="' + o.i + '">' +
+      '<input class="tl-t" type="number" step="0.1" value="' + esc(num(o.ev.t)) + '" data-time="' + o.i + '" />' +
+      '<span class="tg" style="background:' + sp.color + '22;color:' + sp.color + ";border-color:" + sp.color + '55">' + sp.label + "</span>" +
+      '<span class="tl-txt">' + esc(summarize(o.ev)) + "</span>" +
+      '<button class="mini" data-act="dup" data-i="' + o.i + '" title="复制">⧉</button>' +
+      '<button class="mini del" data-act="del" data-i="' + o.i + '" title="删除">✕</button>' +
+    "</div>";
+  }).join("") || '<div class="empty">还没有事件，用上面的「＋ 添加事件」或者下面的粘贴框</div>';
+  const dur = +S.script.meta && +S.script.meta.duration || 0;
+  $("#tlCount").textContent = "共 " + tl.length + " 条 · 总时长 " + num(dur) + "s · 最后事件 " + num(tl.length ? Math.max.apply(null, tl.map(e => +e.t || 0)) : 0) + "s";
+}
+
+/* ---------------- 7. 事件属性表单 ---------------- */
+function faceOptions(cur) {
+  return FACE_LIST.map(f => '<option value="' + f + '"' + (f === cur ? " selected" : "") + ">" + optCN("face", f) + "</option>").join("");
+}
+function renderForm() {
+  const ev = (S.script.timeline || [])[S.sel];
+  const box = $("#form");
+  if (!ev) { box.innerHTML = '<div class="empty">选中左边时间轴里的一条事件来编辑</div>'; return; }
+  const sp = SPEC[ev.type]; if (!sp) { box.innerHTML = '<div class="empty">未知类型 ' + esc(ev.type) + "</div>"; return; }
+  let h = '<div class="fh"><span class="tg" style="background:' + sp.color + '22;color:' + sp.color + ";border-color:" + sp.color + '55">' + sp.label + "</span>" +
+          '<span class="hint">第 ' + S.sel + " 条</span>" +
+          '<select id="evType" style="width:auto;margin-left:auto">' + TYPE_ORDER.map(t => '<option value="' + t + '"' + (t === ev.type ? " selected" : "") + ">" + SPEC[t].label + "</option>").join("") + "</select></div>";
+  h += field("t", "时间（秒）", "num", ev.t, "一般不用改");
+  sp.fields.forEach(function (f) {
+    const v = ev[f.k];
+    if (f.t === "text") {
+      h += '<div class="field"><label>' + fieldLabel(f.k) + "</label><textarea data-k=\"" + f.k + '">' + esc(v == null ? "" : v) + "</textarea>" +
+           (f.k === "text" && ev.type === "say" ? '<div class="sub">不填 dur 时，停留 ≈ ' + Math.max(2, String(v || "").length * 0.16).toFixed(1) + " 秒</div>" : "") + "</div>";
+    } else if (f.t === "num") {
+      h += field(f.k, fieldLabel(f.k) + (f.hint ? "（" + f.hint + "）" : ""), "num", v);
+    } else if (f.t === "face") {
+      const rawFace = S.faces[v];
+      const anim = faceSrcOf(rawFace);
+      h += '<div class="field"><label>表情（face） <span class="sub">表情名</span></label>' +
+           '<div class="facebox"><img src="' + esc(faceThumb(anim)) + '" alt="" />' +
+           '<div style="flex:1"><select data-k="face">' + faceOptions(v) + "</select>" +
+           '<div class="sub" style="margin-top:4px">' + esc(v || "") + " → " + esc(anim) +
+           (fullFace(rawFace) ? ' <span style="color:var(--err)">⚠ 这条映射指向全屏帧，会盖住整屏！</span>' : "") + "</div></div></div></div>";
+    } else if (f.t === "user") {
+      h += '<div class="field"><label>' + fieldLabel("user") + '</label><input data-k="user" list="userDL" value="' + esc(v == null ? "" : v) + '" />' +
+           '<datalist id="userDL">' + (S.script.users || []).map(u => '<option value="' + esc(u) + '"></option>').join("") + "</datalist></div>";
+    } else if (f.t === "pool") {
+      h += '<div class="field"><label>' + fieldLabel("pool") + '</label><select data-k="pool">' +
+           Object.keys(S.script.pools || {}).map(p => '<option value="' + esc(p) + '"' + (p === v ? " selected" : "") + ">" + esc(poolCN(p)) + "</option>").join("") +
+           "</select></div>";
+    } else if (f.t === "scene") {
+      h += '<div class="field"><label>全屏演出帧</label><select data-k="scene">' + sceneOptions(v) + "</select>" +
+           '<div class="sub">全屏帧会铺满整个舞台，直到下一条「背景」事件恢复；它只铺背景，不会接进表情。</div>' +
+           (ALLOW_FULL_SCENE ? "" : '<div class="sub" style="color:var(--err)">总开关「全屏帧可演出」是关的，导出会被 lint 拦下。</div>') + "</div>";
+    } else if (f.t === "bg") {
+      h += '<div class="field"><label>' + fieldLabel("bg") + '</label><select data-k="bg">' +
+           Object.keys(ASSETS.backgrounds || {}).map(b => '<option value="' + esc(b) + '"' + (b === v ? " selected" : "") + ">" + esc(b) + "</option>").join("") +
+           "</select></div>";
+    } else if (f.t === "stk") {
+      const cur = String(v == null ? "" : v);
+      const url = (cur && STK) ? STK.urlOf(cur) : "";
+      h += '<div class="field"><label>贴图（src） <span class="sub">来自「素材库 → ＋导入贴图」</span></label>' +
+           '<div class="facebox">' + (url ? '<img src="' + esc(url) + '" alt="" />' : '<span class="sub">（没选）</span>') +
+           '<div style="flex:1"><select data-k="src">' + stkOptions(cur) + "</select>" +
+           '<div class="sub" style="margin-top:4px">' + esc(cur || "（空）") + " · x / y / w 都是舞台百分比（0~100）</div></div></div></div>";
+    } else if (f.t === "stkanim") {
+      h += '<div class="field"><label>' + fieldLabel(f.k) + ' <span class="sub">纯 CSS，直播页同款</span></label><select data-k="' + f.k + '">' +
+           (STK ? STK.ANIMS : ["none"]).map(function (a) {
+             return '<option value="' + a + '"' + (a === (v || "none") ? " selected" : "") + ">" + esc((STK && STK.ANIM_CN[a]) || a) + "</option>";
+           }).join("") + "</select></div>";
+    } else if (f.t === "select") {
+      h += '<div class="field"><label>' + fieldLabel(f.k) + "</label><select data-k=\"" + f.k + '">' +
+           f.opts.map(o => '<option value="' + o + '"' + (o === v ? " selected" : "") + ">" + optCN(f.k, o) + "</option>").join("") + "</select></div>";
+    }
+  });
+  if (ev.type === "stat") h += '<div class="sub">可以写绝对值（68）或相对值（"+68" / "-8"），money 是累加。</div>';
+  box.innerHTML = h;
+}
+
+/* ---------------- 8. 评论池 / 用户名 ---------------- */
+function renderPools() {
+  const p = S.script.pools || (S.script.pools = {});
+  let h = Object.keys(p).map(function (k) {
+    return '<div class="field"><label>' + esc(poolCN(k)) + " <span class=\"sub\">(" + (p[k] || []).length + ' 条)</span></label>' +
+           '<textarea data-pool="' + esc(k) + '">' + esc((p[k] || []).join("\n")) + "</textarea></div>";
+  }).join("");
+  h += '<div class="field"><label>用户名（users） <span class="sub">(' + (S.script.users || []).length + ' 个)</span></label>' +
+       '<textarea data-users="1">' + esc((S.script.users || []).join("\n")) + "</textarea></div>";
+  $("#poolsForm").innerHTML = h;
+}
+
+/* ---------------- 9. Lint ---------------- */
+function lint() {
+  const out = [];
+  const tl = (S.script.timeline || []).slice().map(function (ev, i) { return { ev: ev, i: i }; });
+  const dur = +(S.script.meta && S.script.meta.duration) || 0;
+
+  tl.forEach(function (o) {
+    const ev = o.ev;
+    if (ev.t == null || isNaN(+ev.t)) out.push({ lv: "err", m: "第 " + o.i + " 条没有时间 t", i: o.i });
+    if (!SPEC[ev.type]) out.push({ lv: "err", m: "第 " + o.i + " 条类型不认识：" + ev.type, i: o.i });
+  });
+
+  /* 时间倒流 */
+  let max = -1;
+  const sorted = tl.slice().sort((a, b) => (+a.ev.t || 0) - (+b.ev.t || 0));
+  sorted.forEach(function (o) {
+    const t = +o.ev.t || 0;
+    if (t < max - 0.0001) out.push({ lv: "warn", m: "第 " + o.i + " 条时间比前一条还早（" + num(t) + "s），播放顺序会被打乱", i: o.i });
+    if (t > max) max = t;
+  });
+  if (max > dur) out.push({ lv: "warn", m: "最后事件 " + num(max) + "s 超过了总时长 " + num(dur) + "s，后面这段看不到" });
+
+  /* end */
+  if (!sorted.length || sorted[sorted.length - 1].ev.type !== "end")
+    out.push({ lv: "info", m: "时间轴最后一条不是 end，直播会一直播到 duration 才自动结束" });
+
+  /* 空台词 / 空池 / 未定义 pool */
+  tl.forEach(function (o) {
+    const ev = o.ev;
+    if (ev.type === "say" && !String(ev.text || "").trim()) out.push({ lv: "warn", m: "第 " + o.i + " 条台词是空的", i: o.i });
+    if (ev.type === "say" && ev.face && FACE_LIST.indexOf(ev.face) < 0) out.push({ lv: "err", m: "第 " + o.i + " 条用了不存在的表情 " + ev.face, i: o.i });
+    if (ev.type === "say" && ev.face && fullFace(S.faces[ev.face])) out.push({ lv: "err", m: "第 " + o.i + " 条的表情 " + ev.face + " 指向 " + faceSrcOf(S.faces[ev.face]) + "（全屏帧）→ 会盖住整屏", i: o.i });
+    if (ev.type === "face" && ev.face && fullFace(S.faces[ev.face])) out.push({ lv: "err", m: "第 " + o.i + " 条的表情 " + ev.face + " 指向全屏帧", i: o.i });
+    if (ev.type === "burst") {
+      if (!(ev.pool in (S.script.pools || {}))) out.push({ lv: "err", m: "第 " + o.i + " 条的 pool「" + ev.pool + "」不存在", i: o.i });
+      else if (!((S.script.pools[ev.pool] || []).length)) out.push({ lv: "warn", m: "评论池「" + ev.pool + "」是空的，刷屏会没内容", i: o.i });
+      if (ev.count != null && +ev.count > 30) out.push({ lv: "info", m: "第 " + o.i + " 条一次刷 " + ev.count + " 条，评论区会被刷爆（慎重）", i: o.i });
+    }
+    if (ev.type === "bg" && ev.bg && !(ev.bg in (ASSETS.backgrounds || {}))) out.push({ lv: "err", m: "第 " + o.i + " 条的背景「" + ev.bg + "」不存在", i: o.i });
+    if (ev.type === "scene") {
+      if (!ev.scene) out.push({ lv: "warn", m: "第 " + o.i + " 条全屏演出还没选帧", i: o.i });
+      else if (!FULL.has(ev.scene)) out.push({ lv: "err", m: "第 " + o.i + " 条的全屏演出「" + ev.scene + "」不是全屏帧（FULL 集合），效果看不出来", i: o.i });
+      else if (!ALLOW_FULL_SCENE) out.push({ lv: "err", m: "第 " + o.i + " 条用了全屏演出，但总开关「全屏帧可演出」是关的", i: o.i });
+    }
+    if (ev.type === "sticker") {
+      if (!ev.src) out.push({ lv: "warn", m: "第 " + o.i + " 条贴纸还没选图", i: o.i });
+      else if (!STK || !STK.isImported(ev.src)) out.push({ lv: "info", m: "第 " + o.i + " 条的贴图用的是素材路径 " + ev.src + "，打包时记得带上这个文件", i: o.i });
+      else if (!STK.exists(ev.src.slice(STK.PREFIX.length))) out.push({ lv: "err", m: "第 " + o.i + " 条的贴图「" + ev.src + "」在本机图库里找不到（换机器 / 清缓存会丢），重新导一张或改成素材路径", i: o.i });
+      if (ev.w != null && ev.w !== "" && (+ev.w <= 0 || +ev.w > 100)) out.push({ lv: "warn", m: "第 " + o.i + " 条贴纸宽度 w=" + ev.w + "，建议 5~60（舞台百分比）", i: o.i });
+      if (ev.dur != null && ev.dur !== "" && +ev.dur > 0 && +ev.dur < 0.3) out.push({ lv: "warn", m: "第 " + o.i + " 条贴纸只显示 " + ev.dur + "s，基本看不见", i: o.i });
+    }
+  });
+
+  /* faces 映射体检 */
+  FACE_LIST.forEach(function (f) {
+    const a = faceSrcOf(S.faces[f]);
+    if (!a) { out.push({ lv: "warn", m: "表情 " + f + " 还没有映射" }); return; }
+    if (STK && STK.isImported(a)) {
+      if (!STK.exists(a.slice(STK.PREFIX.length)))
+        out.push({ lv: "err", m: "表情 " + f + " → " + a + " 在本机贴图库里找不到（换机器 / 清缓存后会空白）" });
+    }
+    else if (FULL.has(a)) out.push({ lv: "err", m: "表情 " + f + " → " + a + " 是全屏不透明帧，会盖住整屏（就是「立绘发黑」）" });
+    else if (a.indexOf("cho/") !== 0 && a.indexOf("ame/") !== 0) out.push({ lv: "warn", m: "表情 " + f + " → " + a + " 不是立绘目录" });
+  });
+
+  /* 常见语义提示 */
+  const hasSC = tl.some(o => o.ev.type === "sc");
+  if (!hasSC) out.push({ lv: "info", m: "整场没有醒目留言（sc），要不要加一条试试？" });
+  if (!tl.some(o => o.ev.type === "burst")) out.push({ lv: "info", m: "整场没有刷屏（burst），评论区会有点冷清" });
+  if (!tl.some(o => o.ev.type === "comment")) out.push({ lv: "warn", m: "整场没有单条评论（comment），录屏里的评论区会基本是空的" });
+
+  const order = { err: 0, warn: 1, info: 2 };
+  out.sort((a, b) => order[a.lv] - order[b.lv]);
+  const icon = { err: "⛔", warn: "⚠️", info: "ℹ️" };
+  const cnt = { err: 0, warn: 0, info: 0 };
+  out.forEach(o => cnt[o.lv]++);
+  $("#lint").innerHTML =
+    '<div class="sub" style="margin-bottom:6px">' + cnt.err + " 个错误 · " + cnt.warn + " 个警告 · " + cnt.info + " 条提示</div>" +
+    (out.map(function (o) {
+      return '<div class="li ' + o.lv + '"><span class="ic">' + icon[o.lv] + "</span><span>" + esc(o.m) + "</span>" +
+             (o.i != null ? '<span class="jump" data-jump="' + o.i + '">跳过去</span>' : "") + "</div>";
+    }).join("") || '<div class="empty">干干净净，可以导出了 🎉</div>');
+}
+
+/* ---------------- 10. 迷你预览 ---------------- */
+function prevState(t) {
+  const st = { bg: ASSETS.bgDefault || "default", scene: "", face: "normal", text: "", until: -1, cmts: [], stks: [] };
+  const tl = (S.script.timeline || []).slice().sort((a, b) => (+a.t || 0) - (+b.t || 0));
+  tl.forEach(function (ev) {
+    if ((+ev.t || 0) > t) return;
+    if (ev.type === "bg") { st.bg = ev.bg; st.scene = ""; }
+    else if (ev.type === "scene") st.scene = ev.scene;
+    else if (ev.type === "face") st.face = ev.face;
+    else if (ev.type === "say") {
+      if (ev.face) st.face = ev.face;
+      st.text = ev.text || "";
+      st.until = (+ev.t || 0) + (+ev.dur || Math.max(2, String(ev.text || "").length * 0.16));
+    } else if (ev.type === "comment" || ev.type === "system" || ev.type === "sc") {
+      st.cmts.push(ev);
+    } else if (ev.type === "sticker") { st.stks.push(ev); }
+    else if (ev.type === "clearSticker") { st.stks = []; }
+    else if (ev.type === "end") { st.ended = true; }
+  });
+  st.cmts = st.cmts.filter(e => (+e.t || 0) > t - 10).slice(-8);
+  st.stks = (st.stks || []).filter(function (e) {
+    const d = +e.dur || 0;
+    return !(d > 0) || (+e.t || 0) + d > t;
+  });
+  return st;
+}
+function prevDraw() {
+  const cv = $("#pv"); if (!cv) return;
+  const g = cv.getContext("2d");
+  const W = cv.width, H = cv.height, t = S.pv.t;
+  const st = prevState(t);
+  g.clearRect(0, 0, W, H);
+  /* 背景 */
+  const bgPath = (ASSETS.backgrounds || {})[st.bg];
+  if (bgPath) { const im = img(BASE + bgPath); if (im.complete && im.naturalWidth) g.drawImage(im, 0, 0, W, H); }
+  else { g.fillStyle = "#2b2140"; g.fillRect(0, 0, W, H); }
+  /* ③ 全屏演出：铺满预览（层级同 app.js 的 .stage-bg，在立绘之下） */
+  if (st.scene) { const im2 = img(BASE + st.scene + "/000.png"); if (im2.complete && im2.naturalWidth) g.drawImage(im2, 0, 0, W, H); }
+  /* 立绘（按时间走帧；优先就绪帧，跨动画回退到上一张已画出的立绘，彻底杜绝空白闪） */
+  const rawFace = S.faces[st.face];
+  const anim = faceSrcOf(rawFace);
+  if (anim && !(STK && STK.isImported(anim))) {
+    const fr = (ASSETS.anims || {})[anim] || [];
+    if (fr.length) {
+      let im = readyFrame(anim, Math.floor(t * FPS));
+      if (!im) im = lastGood;               // 新动画整条还没就绪 → 先沿用上一张立绘
+      if (im) { lastGood = im; g.drawImage(im, 0, 0, W, H); }
+    }
+  }
+  /* 台词气泡 */
+  if (st.text && t <= st.until) {
+    g.font = "bold 22px 'Noto Sans SC',sans-serif";
+    const lines = wrap(g, st.text, 560);
+    const bh = 26 + lines.length * 30;
+    g.fillStyle = "rgba(20,12,32,.78)";
+    g.strokeStyle = "#ff3d8b";
+    g.lineWidth = 2;
+    const bx = 24, by = 22, bw = 648;
+    rrect(g, bx, by, bw, bh, 14); g.fill(); g.stroke();
+    g.fillStyle = "#ffe9f4";
+    lines.forEach(function (ln, i) { g.fillText(ln, bx + 20, by + 36 + i * 30); });
+  }
+  /* 评论区 */
+  if (st.cmts.length) {
+    g.font = "17px 'Noto Sans SC',sans-serif";
+    const cw = 300, cx = W - cw - 18;
+    let cy = H - 26 - st.cmts.length * 26;
+    st.cmts.forEach(function (e) {
+      let name = e.user || (e.type === "system" ? "系统" : "???");
+      let body = e.text || "";
+      if (e.type === "sc") body = "¥" + e.amount + " " + body;
+      g.fillStyle = "rgba(10,6,18,.62)";
+      rrect(g, cx, cy - 19, cw, 24, 7); g.fill();
+      g.fillStyle = e.type === "system" ? "#c8c2d8" : nameColor(name);
+      g.fillText(trim(g, name + "：", 132), cx + 9, cy);
+      g.fillStyle = "#f2edff";
+      g.fillText(trim(g, body, cw - 150), cx + 9 + g.measureText(trim(g, name + "：", 132)).width, cy);
+      cy += 26;
+    });
+  }
+  /* 贴图 / 导入立绘：DOM 层，跟直播页同一套定位与 CSS 动效 */
+  const pw = $("#pvStk");
+  if (pw) {
+    function pvN(v, d) { const n = Number(v); return (v == null || v === "" || isNaN(n)) ? d : n; }
+    const nodes = [];
+    if (STK && STK.isImported(anim)) nodes.push({ src: anim, x: 50, y: 50, w: 100, anim: faceAnimOf(rawFace) });
+    (st.stks || []).forEach(function (e) { nodes.push({ src: e.src, x: e.x, y: e.y, w: e.w, anim: e.anim }); });
+    const sig = JSON.stringify(nodes);
+    if (pw.dataset.sig !== sig) {
+      pw.dataset.sig = sig;
+      pw.innerHTML = nodes.map(function (n) {
+        const url = STK ? STK.urlOf(n.src) : "";
+        if (!url) return "";
+        const a = String(n.anim || "none");
+        const cls = (a !== "none" && STK && STK.ANIMS.indexOf(a) > -1) ? "sa-" + a : "";
+        return '<div class="pv-stk" style="left:' + pvN(n.x, 50) + "%;top:" + pvN(n.y, 72) + "%;width:" + pvN(n.w, 26) + '%">' +
+               '<img class="' + esc(cls) + '" src="' + esc(url) + '" alt="" /></div>';
+      }).join("");
+    }
+  }
+  if (st.ended) {
+    g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#fff"; g.font = "bold 30px 'Noto Sans SC',sans-serif";
+    g.textAlign = "center"; g.fillText("直播结束", W / 2, H / 2); g.textAlign = "left";
+  }
+}
+function rrect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+  g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+  g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y);
+  g.closePath();
+}
+function trim(g, s, maxw) {
+  if (g.measureText(s).width <= maxw) return s;
+  let out = s;
+  while (out.length > 1 && g.measureText(out + "…").width > maxw) out = out.slice(0, -1);
+  return out + "…";
+}
+function wrap(g, s, maxw) {
+  const lines = []; let cur = "";
+  String(s).split("").forEach(function (ch) {
+    if (ch === "\n") { lines.push(cur); cur = ""; return; }
+    if (g.measureText(cur + ch).width > maxw) { lines.push(cur); cur = ch; }
+    else cur += ch;
+  });
+  if (cur) lines.push(cur);
+  return lines.slice(0, 4);
+}
+function pvPlay() {
+  S.pv.playing = !S.pv.playing;
+  $("#btnPlay").textContent = S.pv.playing ? "⏸" : "▶";
+  if (S.pv.playing) {
+    S.pv.clock = performance.now();
+    (function loop(now) {
+      if (!S.pv.playing) return;
+      const dt = (now - S.pv.clock) / 1000; S.pv.clock = now;
+      S.pv.t += dt;
+      const dur = +(S.script.meta && S.script.meta.duration) || 168;
+      if (S.pv.t > dur) S.pv.t = 0;
+      syncPv(); prevDraw();
+      S.pv.raf = requestAnimationFrame(loop);
+    })(performance.now());
+  } else cancelAnimationFrame(S.pv.raf);
+}
+function syncPv() {
+  const dur = +(S.script.meta && S.script.meta.duration) || 168;
+  $("#pvRange").value = clamp(S.pv.t, 0, dur);
+  $("#pvTime").textContent = num(S.pv.t) + " / " + num(dur);
+}
+
+/* ---------------- 11. 渲染总入口 ---------------- */
+function renderAll() {
+  renderStkLib(); renderMats(); renderFaces(); renderMeta(); renderTimeline(); renderForm(); renderPools(); lint();
+  $("#addType").innerHTML = TYPE_ORDER.map(t => '<option value="' + t + '">' + SPEC[t].label + "</option>").join("");
+  const dur = +(S.script.meta && S.script.meta.duration) || 168;
+  $("#pvRange").max = dur;
+  syncPv(); prevDraw();
+  $("#statLine").textContent = (S.script.timeline || []).length + " 条事件 · " +
+    Object.keys(S.script.pools || {}).length + " 个评论池 · " +
+    (SAFE.full ? SAFE.full.length : 0) + " 个危险素材已标红";
+}
+
+/* ---------------- 12. 事件绑定 ---------------- */
+/* 素材库 */
+$("#matTabs").addEventListener("click", function (e) {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  S.tab = b.dataset.tab; S.matSel = null; renderMats();
+});
+$("#matQ").addEventListener("input", function (e) { S.q = e.target.value; renderMats(); });
+/* 贴图库：导入 / 删除（图存在 localStorage，不进剧本，换机器要重新导） */
+$("#btnImportStk").addEventListener("click", function () { $("#stkFile").click(); });
+$("#stkFile").addEventListener("change", function () {
+  const f = this.files && this.files[0];
+  this.value = "";
+  if (!f || !STK) return;
+  STK.importFile(f, function (url) {
+    if (!url) { toast("这张图读不出来（格式不支持或已损坏），换一张 png / jpg 试试"); return; }
+    const id = STK.addImg(url);
+    if (!id) { toast("浏览器本地存满了（localStorage 上限约 5MB）。先删几张不用的贴图，再导入。"); return; }
+    renderStkLib(); renderFaces(); renderForm(); lint();
+    toast("贴图已导入：" + id + "（引用写法 " + STK.PREFIX + id + "）");
+  });
+});
+$("#stkList").addEventListener("click", function (e) {
+  const b = e.target.closest("[data-delstk]"); if (!b) return;
+  const id = b.dataset.delstk;
+  if (!confirm("删掉这张贴图？用到它的表情映射 / 贴纸事件会变成空白。")) return;
+  STK.remove(id);
+  renderStkLib(); renderFaces(); renderForm(); lint(); prevDraw();
+  toast("已删除贴图 " + id);
+});
+/* ③ 全屏帧可演出开关 */
+(function () {
+  const cb = $("#allowFullScene");
+  if (!cb) return;
+  cb.checked = ALLOW_FULL_SCENE;
+  cb.addEventListener("change", function () {
+    ALLOW_FULL_SCENE = !!cb.checked;
+    try { localStorage.setItem(ALLOW_KEY, ALLOW_FULL_SCENE ? "1" : "0"); } catch (e) {}
+    markDirty(); renderMats(); renderDetail(); renderForm(); lint();
+    toast(ALLOW_FULL_SCENE ? "已允许全屏帧作演出画面（仍不会接进表情）" : "已关闭全屏帧演出");
+  });
+})();
+$("#matGrid").addEventListener("click", function (e) {
+  const b = e.target.closest(".mat"); if (!b) return;
+  S.matSel = { cat: b.dataset.cat, key: b.dataset.key };
+  renderMats();
+});
+$("#matDetail").addEventListener("click", function (e) {
+  if (e.target.id === "btnSetFace") {
+    const f = $("#setFace").value;
+    pushUndo();
+    S.faces[f] = STK.packFace({ src: S.matSel.key, anim: faceAnimOf(S.faces[f]) });
+    renderFaces(); renderForm(); lint(); markDirty(); toast("已把 " + S.matSel.key + " 设为表情 " + f);
+  }
+  const us = e.target.closest("[data-use-scene]");
+  if (us) {
+    pushUndo();
+    const tl = S.script.timeline;
+    const last = tl.length ? Math.max.apply(null, tl.map(e => +e.t || 0)) : 0;
+    tl.push({ t: Math.round((last + 2) * 10) / 10, type: "scene", scene: us.dataset.useScene });
+    S.sel = tl.length - 1;
+    renderTimeline(); renderForm(); lint(); markDirty(); prevDraw();
+    toast("已加一条全屏演出：" + us.dataset.useScene + "（铺满舞台，直到下一条「背景」）");
+  }
+  const ub = e.target.closest("[data-use-bg]");
+  if (ub) {
+    pushUndo();
+    ASSETS.bgDefault = ub.dataset.useBg;
+    toast("预览默认背景已设为 " + ub.dataset.useBg + "（导出时需在 assets.js 里同步 bgDefault）");
+    prevDraw();
+  }
+});
+/* 表情映射 */
+$("#faceList").addEventListener("change", function (e) {
+  const sa = e.target.closest("select[data-faceanim]");
+  if (sa) {
+    const f = sa.dataset.faceanim;
+    pushUndo();
+    S.faces[f] = STK.packFace({ src: faceSrcOf(S.faces[f]), anim: sa.value });
+    renderFaces(); renderForm(); lint(); markDirty();
+    return;
+  }
+  const sel = e.target.closest("select[data-face]"); if (!sel) return;
+  pushUndo();
+  S.faces[sel.dataset.face] = STK.packFace({ src: sel.value, anim: faceAnimOf(S.faces[sel.dataset.face]) });
+  renderFaces(); renderForm(); lint(); markDirty();
+});
+$("#faceList").addEventListener("click", function (e) {
+  const b = e.target.closest("button[data-play]"); if (!b) return;
+  if (STK && STK.isImported(b.dataset.play)) return;   /* 导入贴图没有帧序列，没得预览 */
+  openPreviewAnim(b.dataset.play);
+});
+/* 直播间信息 */
+$("#metaForm").addEventListener("input", function (e) {
+  const k = e.target.dataset.k; if (!k) return;
+  const v = k === "duration" ? (+e.target.value || 0) : e.target.value;
+  S.script.meta[k] = v;
+  if (k === "duration") { $("#pvRange").max = v || 168; syncPv(); }
+  renderTimeline(); lint(); prevDraw(); markDirty();
+});
+$("#lookForm").addEventListener("input", function (e) {
+  const c = e.target.dataset.look, x = e.target.dataset.lookText;
+  if (c) { S.script.meta.look[c] = e.target.value; const t = $('#lookForm [data-look-text="' + c + '"]'); if (t) t.value = e.target.value; markDirty(); }
+  if (x) { S.script.meta.look[x] = e.target.value; const t = $('#lookForm [data-look="' + x + '"]'); if (t) t.value = e.target.value; markDirty(); }
+});
+/* 时间轴 */
+$("#btnAdd").addEventListener("click", function () {
+  const type = $("#addType").value;
+  pushUndo();
+  const tl = S.script.timeline;
+  const last = tl.length ? Math.max.apply(null, tl.map(e => +e.t || 0)) : 0;
+  const ev = { t: Math.round((last + 2) * 10) / 10, type: type };
+  SPEC[type].fields.forEach(function (f) {
+    if (f.t === "face") ev[f.k] = "normal";
+    else if (f.t === "pool") ev[f.k] = Object.keys(S.script.pools || {})[0] || "hype";
+    else if (f.t === "bg") ev[f.k] = ASSETS.bgDefault || "default";
+    else if (f.t === "scene") ev[f.k] = FULL_LIST[0] || "";
+    else if (f.t === "select") ev[f.k] = f.opts[0];
+    else if (f.t === "num") ev[f.k] = f.k === "dur" ? "" : (f.dflt != null ? f.dflt : 1);
+    else if (f.t === "stk") ev[f.k] = (STK && STK.list()[0]) ? STK.PREFIX + STK.list()[0].id : "";
+    else if (f.t === "stkanim") ev[f.k] = "none";
+    else if (f.k === "user") ev[f.k] = (S.script.users || [])[0] || "名無しの観測者";
+    else ev[f.k] = "";
+  });
+  if (type === "end") delete ev.dur;
+  tl.push(ev);
+  S.sel = tl.length - 1;
+  renderTimeline(); renderForm(); lint(); markDirty(); prevDraw();
+});
+$("#tlBody").addEventListener("click", function (e) {
+  const act = e.target.closest("[data-act]");
+  if (act) {
+    const i = +act.dataset.i;
+    pushUndo();
+    const tl = S.script.timeline;
+    if (act.dataset.act === "del") { tl.splice(i, 1); if (S.sel >= tl.length) S.sel = tl.length - 1; }
+    else { const c = clone(tl[i]); c.t = Math.round(((+c.t || 0) + 0.5) * 10) / 10; tl.splice(i + 1, 0, c); S.sel = i + 1; }
+    renderTimeline(); renderForm(); lint(); markDirty(); prevDraw();
+    return;
+  }
+  const row = e.target.closest(".tl-row");
+  if (row) {
+    S.sel = +row.dataset.i; renderTimeline(); renderForm();
+    /* 窄屏下属性表单在页面底部，选中一行后自动带过去 */
+    if (NS_NARROW()) NS_GOTO("#form");
+  }
+});
+$("#tlBody").addEventListener("input", function (e) {
+  const t = e.target.closest("[data-time]"); if (!t) return;
+  const i = +t.dataset.time;
+  S.script.timeline[i].t = +t.value || 0;
+  renderTimelineRowText(i); lint(); markDirty(); prevDraw();
+});
+$("#tlQ").addEventListener("input", function (e) { S.tlq = e.target.value; renderTimeline(); });
+$("#btnSort").addEventListener("click", function () {
+  pushUndo();
+  S.script.timeline.sort((a, b) => (+a.t || 0) - (+b.t || 0));
+  S.sel = -1;
+  renderTimeline(); renderForm(); lint(); markDirty(); prevDraw();
+  toast("已按时间排序");
+});
+function renderTimelineRowText(i) {
+  const ev = S.script.timeline[i];
+  const rows = $$("#tlBody .tl-row");
+  for (let k = 0; k < rows.length; k++) {
+    if (+rows[k].dataset.i === i) { const el = rows[k].querySelector(".tl-txt"); if (el) el.textContent = summarize(ev); }
+  }
+}
+/* 事件属性 */
+$("#form").addEventListener("input", function (e) {
+  const k = e.target.dataset.k; if (!k) return;
+  const ev = S.script.timeline[S.sel]; if (!ev) return;
+  let v = e.target.value;
+  if (NUM_KEYS[k] || (SPEC[ev.type] && SPEC[ev.type].fields.some(f => f.k === k && f.t === "num"))) v = v === "" ? "" : (+v || 0);
+  ev[k] = v;
+  renderTimelineRowText(S.sel); lint(); markDirty(); prevDraw();
+});
+$("#form").addEventListener("change", function (e) {
+  const ev = S.script.timeline[S.sel]; if (!ev) return;
+  const k = e.target.dataset.k;
+  if (k) {
+    ev[k] = e.target.value;
+    if (k === "face" || k === "src") renderForm();
+    renderTimelineRowText(S.sel); lint(); markDirty(); prevDraw();
+  }
+  if (e.target.id === "evType") {
+    pushUndo();
+    const nt = e.target.value;
+    const keepT = +ev.t || 0;
+    const nev = { t: keepT, type: nt };
+    SPEC[nt].fields.forEach(function (f) {
+      if (f.t === "face") nev[f.k] = "normal";
+      else if (f.t === "pool") nev[f.k] = Object.keys(S.script.pools || {})[0] || "hype";
+      else if (f.t === "bg") nev[f.k] = ASSETS.bgDefault || "default";
+      else if (f.t === "scene") nev[f.k] = FULL_LIST[0] || "";
+      else if (f.t === "select") nev[f.k] = f.opts[0];
+      else if (f.k === "user") nev[f.k] = (S.script.users || [])[0] || "名無しの観測者";
+      else if (f.t === "num") nev[f.k] = f.k === "dur" ? 4 : 1;
+      else nev[f.k] = "";
+    });
+    S.script.timeline[S.sel] = nev;
+    renderTimeline(); renderForm(); lint(); markDirty(); prevDraw();
+  }
+});
+/* 评论池 */
+$("#poolsForm").addEventListener("input", function (e) {
+  const pool = e.target.dataset.pool, users = e.target.dataset.users;
+  if (pool) {
+    S.script.pools[pool] = e.target.value.split("\n").map(s => s.trim()).filter(Boolean);
+    markDirty(); lint();
+  }
+  if (users) { S.script.users = e.target.value.split("\n").map(s => s.trim()).filter(Boolean); markDirty(); }
+});
+/* 粘贴解析 */
+$("#btnParse").addEventListener("click", function () { doParse(true); });
+$("#btnAppend").addEventListener("click", function () { doParse(false); applyParsed(false); });
+$("#btnReplace").addEventListener("click", function () { doParse(false); applyParsed(true); });
+function doParse(show) {
+  const src = $("#paste").value;
+  const res = parseLines(src);
+  S.parsed = res;
+  if (show) {
+    $("#parseOut").innerHTML = res.events.length
+      ? "<div>解析出 <b>" + res.events.length + "</b> 条事件</div>" +
+        res.events.map(e => "<div>· [" + num(e.t) + "s] " + esc(summarize(e)) + "</div>").join("") +
+        (res.warns.length ? res.warns.map(w => '<div style="color:var(--warn)">' + esc(w) + "</div>").join("") : "")
+      : '<div style="color:var(--err)">没解析出东西，检查一下格式</div>';
+  }
+  return res;
+}
+function applyParsed(replace) {
+  if (!S.parsed || !S.parsed.events.length) { toast("先点「解析」"); return; }
+  pushUndo();
+  S.script.timeline = replace ? S.parsed.events : S.script.timeline.concat(S.parsed.events);
+  renderTimeline(); renderForm(); lint(); markDirty(); prevDraw();
+  toast(replace ? "已替换时间轴" : "已追加 " + S.parsed.events.length + " 条事件");
+}
+function parseLines(src) {
+  const events = [], warns = [];
+  let lastT = -2, lastDur = 2;
+  String(src || "").split("\n").forEach(function (raw, idx) {
+    let line = raw.trim();
+    if (!line || line.indexOf("//") === 0) return;
+    let t = null;
+    const m = line.match(/^\[([0-9.]+)\]\s*(.*)$/);
+    if (m) { t = +m[1]; line = m[2]; }
+    const ev = {};
+    const grab = function (re, fn) { const r = line.match(re); if (!r) return false; fn(r); return true; };
+    if (grab(/^(?:台词|say)[：:]\s*(.*)$/, r => { ev.type = "say"; ev.text = r[1]; })) {
+      ev.face = "normal";
+    } else if (grab(/^(?:评论|comment)\s+([^：:]+)[：:]\s*(.*)$/, r => { ev.type = "comment"; ev.user = r[1].trim(); ev.text = r[2]; })) {
+    } else if (grab(/^(?:刷屏|burst)\s+(\S+)\s+(\d+)\s*(\d*)$/, r => { ev.type = "burst"; ev.pool = r[1]; ev.count = +r[2]; if (r[3]) ev.dur = +r[3]; })) {
+      if (!r3durCheck(ev)) ev.dur = ev.dur || 4;
+    } else if (grab(/^(?:打赏|醒目留言|sc)\s+(\S+)\s+(\d+)[：:\s]\s*(.*)$/, r => { ev.type = "sc"; ev.user = r[1]; ev.amount = +r[2]; ev.text = r[3]; })) {
+    } else if (grab(/^(?:特效|fx)[：:\s]+(flash|shake|glitch)/, r => { ev.type = "fx"; ev.kind = r[1]; })) {
+    } else if (grab(/^(?:系统|system)[：:]\s*(.*)$/, r => { ev.type = "system"; ev.text = r[1]; })) {
+    } else if (grab(/^(?:标题|title)[：:]\s*(.*)$/, r => { ev.type = "title"; ev.text = r[1]; })) {
+    } else if (grab(/^(?:背景|bg)[：:\s]+(\S+)/, r => { ev.type = "bg"; ev.bg = r[1]; })) {
+    } else if (grab(/^(?:数据|stat)[：:\s]+(.*)$/, r => {
+      ev.type = "stat";
+      r[1].split(/\s+/).forEach(function (kv) {
+        const p = kv.split("="); if (p.length === 2) ev[p[0]] = /^[+-]/.test(p[1]) ? p[1] : (+p[1] || p[1]);
+      });
+    })) {
+    } else if (/^(?:结束|end)/.test(line)) { ev.type = "end"; }
+    else { warns.push("第 " + (idx + 1) + " 行没看懂：" + line); return; }
+
+    if (t == null) t = Math.round((lastT + lastDur) * 10) / 10;
+    ev.t = t;
+    lastT = t;
+    if (ev.type === "say") { ev.dur = ev.dur || Math.round(Math.max(2, String(ev.text || "").length * 0.16) * 10) / 10; lastDur = ev.dur + 0.5; }
+    else if (ev.type === "comment" || ev.type === "system") lastDur = 0.8;
+    else lastDur = 1.5;
+    events.push(ev);
+  });
+  if (events.length && events[events.length - 1].type !== "end") warns.push("提示：没有写「结束」，导出后直播会播到 duration 才结束");
+  return { events: events, warns: warns };
+}
+function r3durCheck() { return false; }
+/* 预览控制 */
+$("#btnPlay").addEventListener("click", pvPlay);
+$("#pvRange").addEventListener("input", function (e) {
+  if (S.pv.playing) { S.pv.playing = false; $("#btnPlay").textContent = "▶"; cancelAnimationFrame(S.pv.raf); }
+  S.pv.t = +e.target.value; syncPv(); prevDraw();
+});
+/* lint 跳转 */
+$("#lint").addEventListener("click", function (e) {
+  const j = e.target.closest("[data-jump]"); if (!j) return;
+  S.sel = +j.dataset.jump;
+  S.tlq = ""; $("#tlQ").value = "";
+  renderTimeline(); renderForm();
+  const row = $('#tlBody .tl-row[data-i="' + S.sel + '"]');
+  if (row) row.scrollIntoView({ block: "center", behavior: "smooth" });
+});
+$("#btnLint").addEventListener("click", lint);
+/* 顶部按钮 */
+$("#btnReload").addEventListener("click", function () {
+  if (S.dirty && !confirm("当前有未导出的改动，重读会丢掉，继续？")) return;
+  S.script = clone(window.STREAM_SCRIPT || S.script);
+  S.faces = clone(ASSETS.faces || {});
+  S.sel = -1; S.undo.length = 0;
+  renderAll(); markSynced(); toast("已重读 config.js");
+});
+/* ⟲ 重置 = 清空：把当前剧本整个清成一张白纸（不是回 config.js 原版） */
+$("#btnFactoryReset").addEventListener("click", function () {
+  if (!confirm("重置 = 清空：\n\n"
+    + "·当前剧本全部清空（事件 / 评论池 / 用户名 / 直播间信息）\n"
+    + "·表情映射/贴图保留（不清）\n"
+    + "·清空撤销记录（撤销不回来）\n"
+    + "·清除浏览器里存的草稿\n\n"
+    + "（编辑器变成一张白纸，可以从零开始写）\n"
+    + "（已经「应用到直播」的剧本不受影响；要清直播台，请清空后重新「应用到直播」）\n\n继续？")) return;
+  S.script = { meta: {}, pools: {}, users: [], timeline: [] };
+  S.faces = clone(ASSETS.faces || {});   /* 贴图/表情映射保留，不清 */
+  S.sel = -1;
+  S.undo.length = 0;
+  S.tlq = "";
+  var q = $("#tlQ"); if (q) q.value = "";
+  try { localStorage.removeItem("ns_draft_v1"); } catch (e) {}
+  renderAll(); markSynced();
+  toast("已清空：现在是一张空白剧本，可以从零开始写");
+});
+$("#btnUndo").addEventListener("click", undo);
+$("#btnDraftSave").addEventListener("click", function () {
+  try {
+    localStorage.setItem("ns_draft_v1", JSON.stringify({ script: S.script, faces: S.faces, at: Date.now() }));
+    toast("草稿已存到浏览器");
+  } catch (err) { toast("存草稿失败：" + err.message); }
+});
+$("#btnDraftLoad").addEventListener("click", function () {
+  try {
+    const raw = localStorage.getItem("ns_draft_v1");
+    if (!raw) { toast("没有找到草稿"); return; }
+    const d = JSON.parse(raw);
+    if (!confirm("读取草稿会覆盖当前内容，继续？")) return;
+    pushUndo();
+    S.script = d.script; S.faces = d.faces;
+    renderAll(); markDirty(); toast("草稿已读取");
+  } catch (err) { toast("读草稿失败：" + err.message); }
+});
+/* ---------------- 12.5 ✨ AI一键生成剧情 ---------------- */
+/* 流程：问主题 → glm-4-flash 出「骨架」 → 本地 expand() 确定性展开成 timeline
+   → 沿用当前配色 look → renderAll() 重绘（可撤销） */
+(function () {
+  const btn = $("#btnAIGen");
+  if (!btn) return;
+  let busy = false;
+
+  /* 目标时长：优先用当前 meta.duration；没有就用时间轴最后一条估 */
+  function currentDuration() {
+    let d = +((S.script.meta || {}).duration || 0);
+    if (!(d > 0)) {
+      const tl = S.script.timeline || [];
+      d = tl.length ? (+tl[tl.length - 1].t || 90) : 120;
+    }
+    return Math.max(60, Math.min(300, Math.round(d)));
+  }
+  /* AI 只写内容、不负责配色：沿用旧的 look，否则会被 renderMeta 补成一片白 */
+  function keepLook(next) {
+    const old = (S.script.meta || {}).look;
+    if (old && next.meta) next.meta.look = JSON.parse(JSON.stringify(old));
+    return next;
+  }
+
+  btn.addEventListener("click", function () {
+    if (busy) { toast("还在生成呢，别急~"); return; }
+    if (!window.NS_AI || !window.NS_AI.ready()) {
+      openModal("✨ AI生成剧情 · 还没配 Key",
+        "没找到可用的 API Key。\n\n" +
+        "打开项目根目录的 api_key.js，把 key 填成你自己的：\n\n" +
+        "  window.NS_AI_CONFIG = {\n" +
+        "    base : \"https://open.bigmodel.cn/api/paas/v4\",\n" +
+        "    model: \"glm-4-flash\",\n" +
+        "    key  : \"在这里填你的 Key\",\n" +
+        "    timeout: 60000\n" +
+        "  };\n\n" +
+        "保存后重开编辑器即可（Key 在智谱开放平台免费领）。");
+      return;
+    }
+
+    /* 问主题；prompt 弹不出来就按「随机」走，不会卡住功能 */
+    let topic = "";
+    try {
+      const r = window.prompt("想直播什么主题？（留空 = 随机挑一个）", "");
+      if (typeof r === "string") topic = r;
+    } catch (e) {}
+
+    const D = currentDuration();
+    busy = true;
+    const oldLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "✨ 生成中…";
+    toast("正在呼叫 " + (window.NS_AI.MODEL || "模型") + " …（10~40 秒）");
+
+    window.NS_AI.generate(topic, D).then(function (res) {
+      const script = keepLook(window.NS_AI.expand(res.skeleton, D));
+      const chk = window.NS_AI.validate(script);
+
+      pushUndo();
+      S.script = script;
+      S.sel = -1;
+      S.tlq = ""; const q = $("#tlQ"); if (q) q.value = "";
+      renderAll();
+      markDirty();
+
+      const u = res.usage || {};
+      let msg = "已生成 " + (script.timeline || []).length + " 条事件 · " + D + "s · " +
+                (u.total_tokens || "?") + " token";
+      if (!chk.ok) msg += "（有 " + chk.issues.length + " 处提醒）";
+      toast(msg);
+    }).catch(function (err) {
+      openModal("✨ AI生成剧情 · 失败",
+        "生成没成功：" + String((err && err.message) || err) + "\n\n排查：\n" +
+        "1) 网络能不能访问 open.bigmodel.cn\n" +
+        "2) api_key.js 里的 Key 是否有效 / 额度是否用完\n" +
+        "3) 可换模型试试：glm-4-flash、glm-4-flash-250414");
+    }).then(function () {
+      busy = false;
+      btn.disabled = false;
+      btn.textContent = oldLabel;
+    });
+  });
+})();
+
+/* ---------------- 13. 导出 ---------------- */
+function js(v) { return JSON.stringify(v); }
+function serializeScript(sc) {
+  const L = [];
+  L.push("/* =========================================================");
+  L.push(" *  超天酱直播间  ·  剧本文件");
+  L.push(" *  ---------------------------------------------------------");
+  L.push(" *  由 editor.html 导出 · " + new Date().toLocaleString("zh-CN"));
+  L.push(" *  时间单位全部是「秒」，t 是相对直播开始的时刻。");
+  L.push(" * ========================================================= */");
+  L.push("window.STREAM_SCRIPT = {");
+  L.push("");
+  L.push("  /* ---------------- 直播间基本信息 ---------------- */");
+  const m = sc.meta || {};
+  L.push("  meta: {");
+  L.push("    platform : " + js(m.platform || "") + ",");
+  L.push("    streamer : " + js(m.streamer || "") + ",");
+  L.push("    handle   : " + js(m.handle || "") + ",");
+  L.push("    title    : " + js(m.title || "") + ",");
+  L.push("    duration : " + (+m.duration || 0) + ",");
+  const look = m.look || {};
+  L.push("    look: {");
+  LOOK_KEYS.forEach(function (k) { L.push("      " + (k + "        ").slice(0, 9) + ": " + js(look[k] || "#ffffff") + ","); });
+  L.push("    }");
+  L.push("  },");
+  L.push("");
+  L.push("  /* ---------------- 随机评论池 ---------------- */");
+  L.push("  pools: {");
+  const pools = sc.pools || {};
+  Object.keys(pools).forEach(function (k, i) {
+    L.push("    " + k + ": [" + (pools[k] || []).map(js).join(", ") + "]" + (i < Object.keys(pools).length - 1 ? "," : ""));
+  });
+  L.push("  },");
+  L.push("");
+  L.push("  /* ---------------- 随机用户名 ---------------- */");
+  const users = sc.users || [];
+  L.push("  users: [");
+  for (let i = 0; i < users.length; i += 4)
+    L.push("    " + users.slice(i, i + 4).map(js).join(", ") + (i + 4 < users.length ? "," : ""));
+  L.push("  ],");
+  L.push("");
+  L.push("  /* ---------------- 时间轴 ---------------- */");
+  L.push("  timeline: [");
+  (sc.timeline || []).forEach(function (ev) { L.push(evLine(ev)); });
+  L.push("  ]");
+  L.push("};");
+  return L.join("\n") + "\n";
+}
+function evLine(ev) {
+  const keys = ["t"].concat(SPEC[ev.type] ? SPEC[ev.type].fields.map(f => f.k) : Object.keys(ev).filter(k => k !== "t" && k !== "type"));
+  const parts = ["t: " + num(ev.t), "type: " + js(ev.type)];
+  keys.forEach(function (k) {
+    if (k === "t") return;
+    const v = ev[k];
+    if (v === undefined || v === null || v === "") return;
+    if (NUM_KEYS[k] || (SPEC[ev.type] && SPEC[ev.type].fields.some(f => f.k === k && f.t === "num"))) parts.push(k + ": " + num(v));
+    else if (typeof v === "number") parts.push(k + ": " + v);
+    else parts.push(k + ": " + js(String(v)));
+  });
+  return "    { " + parts.join(", ") + " },";
+}
+function serializeFaces(faces) {
+  const L = [];
+  L.push("  /* ---- 16 种表情 -> 真实立绘动画 / 导入贴图（editor.html 导出） ---- */");
+  L.push("  faces: {");
+  FACE_LIST.forEach(function (f, i) {
+    L.push("    " + (f + "          ").slice(0, 12) + ": " + js(STK ? STK.packFace(faces[f]) : (faces[f] || "")) + (i < FACE_LIST.length - 1 ? "," : ""));
+  });
+  L.push("  },");
+  return L.join("\n");
+}
+function openModal(title, text) {
+  $("#modalTitle").textContent = title;
+  $("#modalText").value = text;
+  $("#modal").classList.add("on");
+}
+$("#btnCloseModal").addEventListener("click", () => $("#modal").classList.remove("on"));
+$("#btnExport").addEventListener("click", function () {
+  openModal("导出 config.js —— 全选复制，覆盖项目里的 config.js", serializeScript(S.script));
+  markSynced();
+});
+$("#btnExportFaces").addEventListener("click", function () {
+  openModal("导出表情映射 —— 覆盖 assets.js 里的 faces 段", serializeFaces(S.faces));
+});
+/* ---------------- 13.1 应用到直播页（index.html） ----------------
+ * 把当前剧本 + 表情映射写进同源 localStorage，
+ * index.html 启动时会自动读取并覆盖文件版 config.js / assets.js。
+ */
+$("#btnApplyLive").addEventListener("click", function () {
+  try {
+    var _payload = JSON.stringify({
+      script: S.script,
+      faces: S.faces,
+      at: Date.now()
+    });
+    localStorage.setItem("ns_live_bundle", _payload);
+    /* 只写 localStorage 是不够的：直播台 iframe 在壳里加载过一次就永不重读，
+       必须主动通知外层壳立即重载并切过去，否则「怎么点都没反应」。 */
+    var inShell = (window.parent && window.parent !== window);
+    if (inShell) { try { window.parent.postMessage({ ns: "applyLive" }, "*"); } catch (e) {} }
+    toast(inShell ? "已应用到直播台 · 正在刷新…" : "已应用到直播页 · 打开/刷新 index.html 即可看到");
+  } catch (err) {
+    toast("应用失败：" + err.message);
+  }
+});
+$("#btnClearLive").addEventListener("click", function () {
+  try {
+    localStorage.removeItem("ns_live_bundle");
+    var inShell = (window.parent && window.parent !== window);
+    if (inShell) { try { window.parent.postMessage({ ns: "clearLive" }, "*"); } catch (e) {} }
+    toast(inShell ? "已取消应用 · 直播台已还原" : "已取消应用 · 直播页将回到文件版");
+  } catch (err) { toast("取消失败：" + err.message); }
+});
+$("#btnCopyFaces").addEventListener("click", function () {
+  copyText(serializeFaces(S.faces)); openModal("表情映射代码", serializeFaces(S.faces)); copyText(serializeFaces(S.faces));
+});
+$("#btnCopy").addEventListener("click", function () { copyText($("#modalText").value); });
+$("#btnDownload").addEventListener("click", function () {
+  const isFaces = $("#modalTitle").textContent.indexOf("表情") > -1;
+  const name = isFaces ? "faces_snippet.js" : "config.js";
+  const text = $("#modalText").value;
+  /* 壳内直写下载目录，浏览器回落 <a download> */
+  NS_IO.saveText(name, "text/javascript;charset=utf-8", text).then(function (r) {
+    toast(r.ok ? ("已保存 " + name + " → " + r.where) : ("保存失败：" + name));
+  });
+});
+function copyText(t) {
+  const ta = document.createElement("textarea");
+  ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(t).catch(function () {});
+  toast(ok || navigator.clipboard ? "已复制到剪贴板" : "复制失败，请手动全选");
+}
+/* 素材动画小预览 */
+function openPreviewAnim(anim) {
+  if (!anim) return;
+  const fr = (ASSETS.anims || {})[anim] || [];
+  if (!fr.length) { toast("这条素材没有帧"); return; }
+  openModal("预览 " + anim + "（" + fr.length + " 帧 @ " + FPS + "fps）", "");
+  const t = $("#modalText"); t.style.display = "none";
+  let old = document.getElementById("animPrev");
+  if (old) old.remove();
+  const d = document.createElement("div");
+  d.id = "animPrev";
+  d.style.cssText = "text-align:center;background:#0d0a16;border-radius:10px;padding:8px";
+  d.innerHTML = '<canvas style="width:min(520px,100%);height:auto;display:block;margin:0 auto"></canvas>' +
+    '<div class="hint">' + (FULL.has(anim) ? "⚠️ 全屏不透明帧，不能接进表情" : "透明叠加立绘，可以接进表情") + "</div>";
+  $("#modal .box").insertBefore(d, $("#modalText").nextSibling);
+  const cv = d.querySelector("canvas");
+  const imgs = animImgs(anim);                     // 预加载整条动画（与主预览共用缓存）
+  const g = cv.getContext("2d");
+  let k = 0, sized = false;
+  function paint() {
+    if (!sized) {                                  // 尺寸只用第一张就绪帧定一次，避免重设 canvas 闪
+      const ok = imgs.filter(function (x) { return x.complete && x.naturalWidth; })[0];
+      if (!ok) return;                             // 一张都没好 → 等下一拍，绝不闪白
+      cv.width = ok.naturalWidth; cv.height = ok.naturalHeight; sized = true;
+    }
+    const im = imgs[k % imgs.length];
+    if (!im || !im.complete || !im.naturalWidth) return;   // 当前帧没就绪 → 保持上一帧
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(im, 0, 0);
+  }
+  paint();
+  const warm = setInterval(function () { if (sized) { clearInterval(warm); return; } paint(); }, 80);
+  const timer = setInterval(function () { k++; paint(); }, Math.max(60, 1000 / FPS));
+  d._timer = timer;
+  const close = function () { clearInterval(timer); clearInterval(warm); t.style.display = ""; };
+  $("#btnCloseModal").onclick = function () { close(); $("#modal").classList.remove("on"); restoreCloseBtn(); };
+}
+function restoreCloseBtn() {
+  $("#btnCloseModal").onclick = function () { $("#modal").classList.remove("on"); };
+}
+/* 快捷键 */
+document.addEventListener("keydown", function (e) {
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === "z") { e.preventDefault(); undo(); }
+    if (e.key === "s") { e.preventDefault(); $("#btnDraftSave").click(); }
+  }
+  if (e.key === "Escape") $("#modal").classList.remove("on");
+  if (e.key === "Delete" && S.sel >= 0 && document.activeElement === document.body) {
+    pushUndo(); S.script.timeline.splice(S.sel, 1);
+    if (S.sel >= S.script.timeline.length) S.sel = S.script.timeline.length - 1;
+    renderTimeline(); renderForm(); lint(); markDirty(); prevDraw();
+  }
+});
+
+/* ---------------- 13.2 URL 协议接收端（壳 App 内嵌时用） ----------------
+ * shell.html 通过查询参数下发指令：
+ *   ?inapp=1  内嵌模式 —— 收掉与壳重复的入口
+ *   ?work=1   仓库「✎ 改」—— 从 ns_draft_v1 载入草稿（草稿槽保留，编辑后仍可存回）
+ */
+var NS_Q = (function () {
+  var q = {};
+  try {
+    var qs = (location.search || "").replace(/^\?/, "");
+    if (qs) qs.split("&").forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf("=");
+      var k = i < 0 ? kv : kv.slice(0, i);
+      q[decodeURIComponent(k)] = i < 0 ? "1" : decodeURIComponent(kv.slice(i + 1));
+    });
+  } catch (e) {}
+  return q;
+})();
+
+/* 兜底：部分 WebView 在 file:// 下会吞掉查询串，改读壳写的 navIntent */
+var NS_NAV_MODE = null;
+if (!NS_Q.work && !NS_Q.inapp) {
+  try {
+    var NS_NV = JSON.parse(localStorage.getItem("ns_nav") || "null");
+    if (NS_NV && NS_NV.page === "edit" && (Date.now() - (NS_NV.ts || 0)) < 8000) {
+      NS_NAV_MODE = NS_NV.mode;
+      localStorage.removeItem("ns_nav");
+    }
+  } catch (e) {}
+}
+function NS_EFF(k) {
+  if (NS_Q[k] === "1") return true;
+  if (k === "inapp") return NS_NAV_MODE !== null;
+  return NS_NAV_MODE === k;
+}
+
+var NS_DRAFT_NAME = null;
+if (NS_EFF("work")) {
+  try {
+    var NS_RAW = localStorage.getItem("ns_draft_v1");
+    if (NS_RAW) {
+      var NS_D = JSON.parse(NS_RAW);
+      if (NS_D && NS_D.script) {
+        var NS_SC = clone(NS_D.script);
+        NS_SC.meta = NS_SC.meta || {};
+        NS_SC.pools = NS_SC.pools || {};
+        NS_SC.users = NS_SC.users || [];
+        NS_SC.timeline = NS_SC.timeline || [];
+        S.script = NS_SC;
+        if (NS_D.faces) S.faces = clone(NS_D.faces);
+        S.sel = -1; S.undo.length = 0;
+        NS_DRAFT_NAME = NS_D.name || "";
+      }
+    }
+  } catch (e) {}
+}
+
+if (NS_EFF("inapp")) {
+  document.documentElement.classList.add("inapp");
+  /* 壳里已有标题栏与页签，编辑器的品牌行就别占地方了 */
+  var NS_BRAND = document.querySelector("#top .brand");
+  if (NS_BRAND) NS_BRAND.style.display = "none";
+}
+
+/* ---------------- 13.3 窄屏适配小工具 ---------------- */
+function NS_NARROW() {
+  try { return window.matchMedia("(max-width:1100px)").matches; } catch (e) { return false; }
+}
+function NS_GOTO(sel) {
+  var el = document.querySelector(sel);
+  if (!el) return;
+  var card = (el.closest && el.closest(".card")) || el;
+  setTimeout(function () {
+    try { card.scrollIntoView({ block: "start", behavior: "smooth" }); }
+    catch (e) { card.scrollIntoView(); }
+  }, 0);
+}
+/* 窄屏下输入框获得焦点后把自己滚到可视区中间，避免被软键盘压住 */
+document.addEventListener("focusin", function (e) {
+  var t = e.target;
+  if (!t || !t.tagName || !NS_NARROW()) return;
+  if (!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  setTimeout(function () {
+    try { t.scrollIntoView({ block: "center", behavior: "smooth" }); }
+    catch (e2) { t.scrollIntoView(); }
+  }, 280);
+});
+
+/* ---------------- 14. 启动 ---------------- */
+renderAll();
+if (NS_EFF("work")) {
+  if (NS_DRAFT_NAME !== null) {
+    markDirty();   // 载入的是仓库草稿，和 config.js 不一样，提示要导出/应用
+    setTimeout(function () { toast("已载入仓库作品：" + (NS_DRAFT_NAME || "未命名")); }, 250);
+  } else {
+    markSynced();
+    setTimeout(function () { toast("草稿槽为空，未载入"); }, 250);
+  }
+} else {
+  markSynced();
+}
+</script>
+</body>
+</html>

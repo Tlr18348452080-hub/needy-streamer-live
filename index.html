@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>超天酱直播间</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=DotGothic16&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ==================== 直播间 ==================== -->
+  <section class="stream" id="stream">
+    <div class="scanlines"></div>
+
+    <header class="sb-top">
+      <div class="sb-live">
+        <i class="live-dot"></i><span class="live-word">直播中</span>
+        <span class="sb-time" id="uiTime">00:00</span>
+      </div>
+      <div class="sb-title" id="uiTitle">无题</div>
+      <div class="sb-stats">
+        <span class="stat stat-eye"><b id="uiViewers">0</b></span>
+        <span class="stat stat-heart"><b id="uiLikes">0</b></span>
+      </div>
+    </header>
+
+    <div class="sb-body">
+      <div class="sb-stage">
+        <div class="stage-bg"></div>
+        <!-- 手绘兜底：没有素材时显示的像素小人 -->
+        <canvas id="uiChar" width="256" height="256"></canvas>
+        <!-- 真实立绘层：与背景共用 348×227 屏幕坐标系，铺满舞台自动对齐 -->
+        <img id="uiCharImg" alt="" />
+        <div class="nametag" id="uiNameTag">@ame</div>
+        <div class="speech" id="uiSpeech"><span></span></div>
+        <div class="pet" id="uiPet" title="喵～">🐱</div>
+        <div class="fx" id="uiFx"></div>
+      </div>
+
+      <aside class="sb-chat">
+        <div class="chat-head">
+          <span class="chat-live">弹幕</span>
+          <span class="chat-count" id="uiChatCount">0</span>
+        </div>
+        <div class="chat-list" id="uiChat"></div>
+        <div class="chat-foot">
+          <span class="chat-ph">发送评论…</span>
+          <span class="chat-send">送信</span>
+        </div>
+      </aside>
+    </div>
+
+    <div class="sc-banner" id="uiScBanner">
+      <div class="sc-line">
+        <span class="sc-user"></span><span class="sc-amt"></span>
+      </div>
+      <div class="sc-text"></div>
+    </div>
+
+    <footer class="sb-bottom">
+      <div class="gauge">
+        <span class="g-label">心情</span>
+        <div class="g-track"><i class="g-fill mood" id="uiMood"></i></div>
+      </div>
+      <div class="gauge">
+        <span class="g-label">压力</span>
+        <div class="g-track"><i class="g-fill stress" id="uiStress"></i></div>
+      </div>
+      <div class="sb-money"><span>¥</span><b id="uiMoney">0</b></div>
+    </footer>
+
+    <div class="result" id="uiResult" hidden>
+      <h2>直播结束</h2>
+      <div class="result-body" id="uiResultBody"></div>
+      <button class="btn btn-pink" id="uiReplay">▶ 再来一次</button>
+    </div>
+  </section>
+
+  <!-- ==================== 控制台 ==================== -->
+  <section class="panel">
+    <div class="panel-head">
+      <h1>超天酱 <em>直播间</em></h1>
+      <p>直播画面重演器</p>
+    </div>
+
+    <div class="ctrl">
+      <button class="btn btn-pink" id="btnPlay">▶ 播放</button>
+      <button class="btn" id="btnReset">↺ 重置</button>
+      <div class="speeds" id="speeds">
+        <button data-sp="0.5">0.5×</button>
+        <button data-sp="1" class="on">1×</button>
+        <button data-sp="2">2×</button>
+        <button data-sp="4">4×</button>
+      </div>
+    </div>
+
+    <div class="scrub">
+      <input type="range" id="scrub" min="0" max="1000" value="0" />
+      <span id="tc">00:00 / 00:00</span>
+    </div>
+
+    <div class="ctrl">
+      <label class="btn btn-ghost">载入 JSON<input type="file" id="fileJson" accept=".json,application/json" hidden /></label>
+      <button class="btn btn-ghost" id="btnExport">导出 JSON</button>
+      <button class="btn btn-ghost" id="btnEditor">✎ 编辑脚本</button>
+      <button class="btn btn-ghost" id="btnRec">⏺ 录制画面</button>
+      <button class="btn btn-pink" id="btnRecExport">⏩ 一键导出</button>
+    </div>
+    <p class="rec-tip" id="recMsg"></p>
+
+    <div class="ctrl bgm-ctrl">
+      <button class="btn btn-ghost" id="btnBgm">♪ 配乐 开</button>
+      <label class="bgm-vol-wrap">音量
+        <input type="range" id="bgmVol" min="0" max="100" value="55" />
+      </label>
+      <button class="btn btn-ghost" id="btnBgmPick">🎵 选曲</button>
+      <label class="btn btn-ghost">📁 导入<input type="file" id="bgmFile" accept="audio/*" hidden /></label>
+      <span class="bgm-now" id="bgmNow">—</span>
+      <div class="bgm-picker" id="bgmPicker" hidden></div>
+    </div>
+
+    <span class="bridge-badge" id="bridgeState" hidden title="点击还原文件版">● 剧本来自编辑器</span>
+
+    <div class="editor" id="editor" hidden>
+      <textarea id="taJson" spellcheck="false" placeholder="在这里粘贴 JSON…"></textarea>
+      <div class="editor-foot">
+        <span id="editorMsg"></span>
+        <button class="btn btn-pink" id="btnApply">应用</button>
+      </div>
+    </div>
+
+    <details class="help">
+      <summary>事件类型速查</summary>
+      <ul>
+        <li><code>say</code> 主播台词 <b>{t,text,face,dur}</b></li>
+        <li><code>comment</code> 单条评论 <b>{t,user,text}</b></li>
+        <li><code>burst</code> 评论刷屏 <b>{t,pool,count,dur}</b></li>
+        <li><code>sc</code> 醒目留言 <b>{t,user,amount,text}</b></li>
+        <li><code>stat</code> 数值变化 <b>{t,viewers,likes,mood,stress}</b></li>
+        <li><code>face</code> 换表情 <b>{t,face}</b></li>
+        <li><code>fx</code> 特效 <b>{t,kind:"flash|shake|glitch"}</b></li>
+        <li><code>system</code> / <code>title</code> / <code>end</code></li>
+      </ul>
+      <p class="help-tip">表情可用：normal（普通）/ smile（微笑）/ laugh（大笑）/ surprise（惊讶）/ panic（慌张）/ angry（生气）/ sad（难过）/ cry（哭泣）/ love（心动）/ wink（眨眼）/ dead（倒下）/ thinking（思考）/ smug（得意）/ sparkle（闪耀）/ scared（害怕）/ serious（严肃）</p>
+      <p class="help-tip">上面的事件名、字段名、表情名保持英文 —— 它们是数据里的键（写进 JSON 的），不是界面文案，译成中文就读不出来了。</p>
+    </details>
+  </section>
+
+</div>
+<!-- 文件 IO 助手：壳内走 NSIO 桥落盘，浏览器回落 <a download>；必须在 app.js 之前 -->
+<script src="ns_io.js"></script>
+<script src="config.js"></script>
+<!-- 真实素材清单：从游戏本体提取，改这里即可换素材/换表情映射 -->
+<script src="assets.js"></script>
+<script src="ns_stickers.js"></script>
+<!-- BGM 系统：程序化 WebAudio 配乐 + 录制音轨出口，必须在 app.js 之前加载 -->
+<script src="bgm.js"></script>
+<script src="settings.js"></script>
+<script src="bili.js"></script>
+<!-- 桥接层：壳 App / 编辑器 / 仓库 都用 URL 参数或 localStorage，在这里决定「这份直播用哪套剧本」 -->
+<script>
+(function () {
+  /* --- 解析 URL 查询参数（壳 App 通过它下指令） --- */
+  var q = {};
+  try {
+    var qs = (location.search || "").replace(/^\?/, "");
+    if (qs) qs.split("&").forEach(function (kv) {
+      if (!kv) return;
+      var i = kv.indexOf("=");
+      var k = i < 0 ? kv : kv.slice(0, i);
+      q[decodeURIComponent(k)] = i < 0 ? "1" : decodeURIComponent(kv.slice(i + 1));
+    });
+  } catch (e) {}
+
+  /* 兜底：部分 WebView 在 file:// 下会吞掉查询串，改读壳写的 navIntent */
+  var navMode = null, navPage = null, navInapp = false;
+  if (!q.reset && !q.work && !q.inapp) {
+    try {
+      var nv = JSON.parse(localStorage.getItem("ns_nav") || "null");
+      if (nv && (Date.now() - (nv.ts || 0)) < 8000) {
+        navMode = nv.mode; navPage = nv.page; navInapp = (nv.inapp === true);
+        localStorage.removeItem("ns_nav");
+      }
+    } catch (e) {}
+  }
+  function eff(k) {
+    if (q[k] === "1") return true;
+    if (navPage !== "live") return false;
+    if (k === "inapp") return navInapp || navMode === "inapp";
+    return navMode === k;
+  }
+
+  /* 定下剧本来源，并挂到 window 上，供 app.js 启动时读取 */
+  function useScript(sc, faces, from, label) {
+    if (!sc) return false;
+    window.STREAM_SCRIPT = sc;
+    if (faces && window.STREAM_ASSETS) window.STREAM_ASSETS.faces = faces;
+    window.NS_LIVE_FROM = from;              // "library" | "editor" | "file"
+    window.NS_LIVE_LABEL = label || "";      // 仓库作品名
+    window.NS_LIVE_FROM_EDITOR = (from === "editor");
+    return true;
+  }
+
+  try {
+    if (eff("reset")) {
+      /* 壳「⟲ 还原」：清掉所有桥接覆盖，回到文件版 config.js */
+      try { localStorage.removeItem("ns_live_bundle"); } catch (e) {}
+      try { localStorage.removeItem("ns_play_work"); } catch (e) {}
+      window.NS_LIVE_FROM = "file";
+    } else if (eff("work")) {
+      /* 壳「▶ 重播」：取走一次性投递的仓库作品（takePlay 语义，读完即清） */
+      var rawPlay = localStorage.getItem("ns_play_work");
+      if (rawPlay) {
+        try { localStorage.removeItem("ns_play_work"); } catch (e) {}
+        var d = JSON.parse(rawPlay);
+        if (!useScript(d && d.script, d && d.faces, "library", d && d.name)) {
+          window.NS_LIVE_FROM = "file";
+        }
+      } else {
+        window.NS_LIVE_FROM = "file";
+      }
+    } else {
+      /* 独立打开 / 编辑器「应用到直播」：读 ns_live_bundle */
+      var raw = localStorage.getItem("ns_live_bundle");
+      if (raw) {
+        var b = JSON.parse(raw);
+        if (!useScript(b && b.script, b && b.faces, "editor")) window.NS_LIVE_FROM = "file";
+      } else {
+        window.NS_LIVE_FROM = "file";
+      }
+    }
+  } catch (e) {}
+
+  /* 内嵌模式（壳的「直播台」页签）：收掉与壳重复的入口 */
+  if (eff("inapp")) {
+    document.documentElement.classList.add("inapp");
+    window.NS_INAPP = true;
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    if (window.NS_INAPP) {
+      var eb = document.getElementById("btnEditor");
+      if (eb) eb.style.display = "none";   // 壳里有「加工坊」，不必再开 JSON 编辑器
+    }
+    var el = document.getElementById("bridgeState");
+    if (!el) return;
+    if (window.NS_LIVE_FROM && window.NS_LIVE_FROM !== "file") {
+      el.hidden = false;
+      el.textContent = (window.NS_LIVE_FROM === "library")
+        ? ("● 剧本来自仓库" + (window.NS_LIVE_LABEL ? "：" + window.NS_LIVE_LABEL : ""))
+        : "● 剧本来自编辑器";
+      el.addEventListener("click", function () {
+        if (!confirm("清除桥接剧本，还原文件版？")) return;
+        try { localStorage.removeItem("ns_live_bundle"); } catch (e) {}
+        try { localStorage.removeItem("ns_play_work"); } catch (e) {}
+        location.reload();
+      });
+    }
+      });
+})();
+</script>
+<script src="app.js"></script>
+<script src="bgm_ui.js"></script>
+</body>
+</html>
